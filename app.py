@@ -57,9 +57,10 @@ else:
         use_container_width=True, hide_index=True,
     )
 
-if all_tasks:
+if filtered:
     st.subheader("Fiche de tâche")
-    task_id = st.selectbox("ID", [t.id for t in all_tasks])
+    # La sélection détaillée suit les filtres actifs du tableau.
+    task_id = st.selectbox("ID", [t.id for t in filtered])
     task = service.find(task_id)
     with st.expander("Détail complet A:L", expanded=True):
         for key, value in zip(("ID", "Date", "Heure", "Déposeur", "Tâche à réaliser", "Statut",
