@@ -1,0 +1,22 @@
+name: Python simulation tests
+
+on:
+  push:
+    branches:
+      - fix/filter-detail-v0-4-provisoire
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: Run unit and UI-simulation tests
+        run: python -m pytest -q
