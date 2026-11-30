@@ -1,6 +1,8 @@
 """Real Chromium tests: read-only on deployed app, mutations only on isolated CI app."""
 import argparse
 from pathlib import Path
+import re
+import traceback
 from playwright.sync_api import sync_playwright, expect
 
 parser = argparse.ArgumentParser()
@@ -17,6 +19,7 @@ with sync_playwright() as pw:
     context.tracing.start(screenshots=True, snapshots=True)
     page = context.new_page()
     page.set_default_timeout(30000)
+    step = 'opening application'
     try:
         page.goto(args.url, wait_until="domcontentloaded", timeout=120000)
         # Streamlit Community Cloud may display a wake-up button.
@@ -29,7 +32,8 @@ with sync_playwright() as pw:
         expect(page.get_by_role("heading", name="Suivi des tâches IA", exact=True)).to_be_visible(timeout=180000)
         expect(page.get_by_text("prototype V0.4", exact=False)).to_be_visible()
         expect(page.get_by_text("Mode SIMULATION", exact=False)).to_be_visible()
-        search = page.get_by_role("textbox", name="Rechercher par ID ou texte")
+        step = "search controls"
+        search = page.get_by_test_id("stTextInput").filter(has_text="Rechercher par ID ou texte").locator("input")
         expect(search).to_be_visible()
         search.fill("CI-NO-MATCH-4F29E8")
         search.press("Enter")
@@ -38,30 +42,39 @@ with sync_playwright() as pw:
         search.fill("")
         search.press("Enter")
         expect(page.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
-        status = page.get_by_test_id("stSelectbox").filter(has_text="Statut").first
+        step = "status filter"
+        status = page.get_by_test_id("stSelectbox").filter(has=page.get_by_text("Statut", exact=True))
         status.get_by_role("combobox").click()
         page.get_by_role("option", name="Fait", exact=True).click()
         expect(page.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
         expect(page.get_by_text("Statut : Fait", exact=True)).to_be_visible()
         if args.local:
+            step = "create isolated task"
             # Fresh checkout, isolated fictitious JSON; no production writes.
             page.get_by_text("Créer une tâche dans la simulation (jamais dans le vrai planning)", exact=True).click()
             page.get_by_role("textbox", name="Description de la nouvelle tâche").fill("CI browser task")
             page.get_by_role("textbox", name="Instruction et critères").fill("Test navigateur isolé")
-            page.get_by_role("checkbox", name="J'ai vérifié la nécessité et l'absence de doublon").check()
+            checkbox = page.get_by_test_id("stCheckbox").filter(has_text="J’ai vérifié".replace("’", "'"))
+            checkbox.get_by_text("J'ai vérifié la nécessité et l'absence de doublon", exact=True).click()
+            expect(checkbox.get_by_role("checkbox")).to_be_checked()
             page.get_by_role("button", name="Créer en simulation").click()
+            step = "find created task"
             status.get_by_role("combobox").click()
             page.get_by_role("option", name="Tous", exact=True).click()
             search.fill("CI browser task")
             search.press("Enter")
             expect(page.get_by_text("Tâche à réaliser : CI browser task", exact=True)).to_be_visible()
+            step = "append journal"
             page.get_by_role("textbox", name="Justification / transmission").fill("CI journal browser")
             page.get_by_role("button", name="Appliquer uniquement à la simulation").click()
-            expect(page.get_by_role("textbox", name="H — Commentaire IA (intégral, lecture seule)")).to_have_value(__import__("re").compile("CI journal browser"))
+            expect(page.get_by_role("textbox", name="H — Commentaire IA (intégral, lecture seule)")).to_have_value(re.compile("CI journal browser"))
         expect(page.get_by_test_id("stException")).to_have_count(0)
         print("PASS:", args.url)
         page.screenshot(path=str(out / "success.png"), full_page=True)
     except Exception:
+        diagnostic = f"FAILED STEP: {step}\nURL: {page.url}\n{traceback.format_exc()}"
+        print(diagnostic, flush=True)
+        (out / "error.txt").write_text(diagnostic, encoding="utf-8")
         page.screenshot(path=str(out / "failure.png"), full_page=True)
         raise
     finally:
