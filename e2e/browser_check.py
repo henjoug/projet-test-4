@@ -68,7 +68,7 @@ with sync_playwright() as pw:
             # Reload to synchronize with the completed form rerun and reset filters.
             page.reload(wait_until="domcontentloaded")
             expect(ui.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
-            expect(status).to_contain_text("Tous")
+            expect(status.get_by_role("combobox")).to_have_value("Tous")
             search.fill("CI browser task")
             search.press("Enter")
             expect(ui.get_by_text("Tâche à réaliser : CI browser task", exact=True)).to_be_visible()
