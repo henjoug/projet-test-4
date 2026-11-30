@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from pathlib import Path
 
 from planning_store import LocalJSONStore, revision
+from task_service import TaskService
 
 
 class FakeStop(Exception):
@@ -19,8 +20,12 @@ class FakeStop(Exception):
 
 
 class FakeStreamlit:
-    def __init__(self, mode):
+    def __init__(self, mode, query="", status="Tous", owner=""):
         self.mode = mode
+        self.query = query
+        self.status = status
+        self.owner = owner
+        self.id_options = []
         self.sidebar = self
         self.links = []
         self.errors = []
@@ -77,9 +82,17 @@ class FakeStreamlit:
         return [self for _ in sizes]
 
     def selectbox(self, label, options):
+        if label == "Statut":
+            return self.status
+        if label == "ID":
+            self.id_options = list(options)
         return options[0]
 
     def text_input(self, label, value=""):
+        if label == "Rechercher par ID ou texte":
+            return self.query
+        if label == "Responsable contient":
+            return self.owner
         return value
 
     def text_area(self, label, value="", **kwargs):
@@ -104,11 +117,11 @@ class FakeStreamlit:
         self.links.append((label, url))
 
 
-def _run_app(tmp_path: Path, monkeypatch, mode: str):
+def _run_app(tmp_path: Path, monkeypatch, mode: str, **filters):
     app = tmp_path / "app.py"
     source = Path(__file__).resolve().parents[1] / "app.py"
     shutil.copyfile(source, app)
-    fake = FakeStreamlit(mode)
+    fake = FakeStreamlit(mode, **filters)
     monkeypatch.setitem(sys.modules, "streamlit", fake)
     try:
         runpy.run_path(str(app), run_name="__main__")
@@ -135,3 +148,25 @@ def test_T17_ui_google_readonly_missing_auth_shows_error(tmp_path, monkeypatch):
     assert len(fake.errors) == 1
     assert "identifiants de service Google absent" in fake.errors[0]
     assert not (tmp_path / "demo_store.json").exists()
+
+
+def test_T21_ui_detail_respects_status_filter(tmp_path, monkeypatch):
+    store = LocalJSONStore(tmp_path / "demo_store.json")
+    store.bootstrap()
+    TaskService(store).create_task(
+        description="Vérifier une tâche en attente",
+        creator_chat="Chat 002", phase="Tests",
+        instruction="Tester le filtrage", justified=True,
+    )
+    fake = _run_app(tmp_path, monkeypatch, "Simulation locale", status="À faire")
+    assert fake.errors == []
+    assert [row["ID"] for row in fake.tables[0]] == ["LOG-002"]
+    assert fake.id_options == ["LOG-002"]
+
+
+def test_T22_ui_no_detail_when_filter_has_no_match(tmp_path, monkeypatch):
+    fake = _run_app(tmp_path, monkeypatch, "Simulation locale", query="aucune-tache-correspondante")
+    assert fake.errors == []
+    assert fake.id_options == []
+    assert fake.tables == []
+    assert "Aucune tâche ne correspond aux filtres." in fake.notices
