@@ -16,7 +16,6 @@ with st.sidebar:
     st.header("Environnement")
     mode = st.radio("Source des données", ["Simulation locale", "Google Sheets (lecture seule)"], index=0)
     st.info("Aucune écriture Google réelle n'est possible depuis ce prototype.")
-    st.markdown("[Planning du projet](https://docs.google.com/spreadsheets/d/1ILOcgtQjYnmHzg7GBXZ-wcBaeBTldXJ8WbrgYhK2tko/edit#gid=589883327)")
 
 read_only = mode != "Simulation locale"
 if read_only:
