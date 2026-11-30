@@ -1,10 +1,11 @@
 """Contract for Projet test 4: exactly twelve columns A:L; one worksheet per project."""
 from __future__ import annotations
 from dataclasses import dataclass, fields
+import os
 
 PROJECT = "Projet test 4"
-SHEET_ID = 589883327
-SPREADSHEET_ID = "1ILOcgtQjYnmHzg7GBXZ-wcBaeBTldXJ8WbrgYhK2tko"
+SHEET_ID = os.environ.get("PLANNING_SHEET_ID", "")
+SPREADSHEET_ID = os.environ.get("PLANNING_SPREADSHEET_ID", "")
 HEADERS = (
     "ID", "Date", "Heure", "Déposeur", "Tâche à réaliser", "Statut",
     "Réalisé par", "Commentaire IA", "Dernière intervention", "Session IA",
