@@ -22,53 +22,61 @@ with sync_playwright() as pw:
     step = 'opening application'
     try:
         page.goto(args.url, wait_until="domcontentloaded", timeout=120000)
+        # Cloud wraps the application in an iframe; local Streamlit does not.
+        ui = page
+        if not args.local:
+            frame = page.locator("iframe").first
+            frame.wait_for(state="attached", timeout=30000)
+            ui = frame.content_frame
         # Streamlit Community Cloud may display a wake-up button.
-        wake = page.get_by_role("button", name="Yes, get this app back up!")
+        wake = ui.get_by_role("button", name="Yes, get this app back up!")
         try:
             wake.wait_for(state="visible", timeout=5000)
             wake.click()
         except Exception:
             pass
-        expect(page.get_by_role("heading", name="Suivi des tâches IA", exact=True)).to_be_visible(timeout=180000)
-        expect(page.get_by_text("prototype V0.4", exact=False)).to_be_visible()
-        expect(page.get_by_text("Mode SIMULATION", exact=False)).to_be_visible()
+        expect(ui.get_by_role("heading", name="Suivi des tâches IA", exact=True)).to_be_visible(timeout=180000)
+        expect(ui.get_by_text("prototype V0.4", exact=False)).to_be_visible()
+        expect(ui.get_by_text("Mode SIMULATION", exact=False)).to_be_visible()
         step = "search controls"
-        search = page.get_by_test_id("stTextInput").filter(has_text="Rechercher par ID ou texte").locator("input")
+        search = ui.get_by_test_id("stTextInput").filter(has_text="Rechercher par ID ou texte").locator("input")
         expect(search).to_be_visible()
         search.fill("CI-NO-MATCH-4F29E8")
         search.press("Enter")
-        expect(page.get_by_text("Aucune tâche ne correspond aux filtres.")).to_be_visible()
-        expect(page.get_by_role("heading", name="Fiche de tâche")).to_have_count(0)
+        expect(ui.get_by_text("Aucune tâche ne correspond aux filtres.")).to_be_visible()
+        expect(ui.get_by_role("heading", name="Fiche de tâche")).to_have_count(0)
         search.fill("")
         search.press("Enter")
-        expect(page.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
+        expect(ui.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
         step = "status filter"
-        status = page.get_by_test_id("stSelectbox").filter(has=page.get_by_text("Statut", exact=True))
+        status = ui.get_by_test_id("stSelectbox").filter(has=ui.get_by_text("Statut", exact=True))
         status.get_by_role("combobox").click()
-        page.get_by_role("option", name="Fait", exact=True).click()
-        expect(page.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
-        expect(page.get_by_text("Statut : Fait", exact=True)).to_be_visible()
+        ui.get_by_role("option", name="Fait", exact=True).click()
+        expect(ui.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
+        expect(ui.get_by_text("Statut : Fait", exact=True)).to_be_visible()
         if args.local:
             step = "create isolated task"
             # Fresh checkout, isolated fictitious JSON; no production writes.
-            page.get_by_text("Créer une tâche dans la simulation (jamais dans le vrai planning)", exact=True).click()
-            page.get_by_role("textbox", name="Description de la nouvelle tâche").fill("CI browser task")
-            page.get_by_role("textbox", name="Instruction et critères").fill("Test navigateur isolé")
-            checkbox = page.get_by_test_id("stCheckbox").filter(has_text="J’ai vérifié".replace("’", "'"))
+            ui.get_by_text("Créer une tâche dans la simulation (jamais dans le vrai planning)", exact=True).click()
+            ui.get_by_role("textbox", name="Description de la nouvelle tâche").fill("CI browser task")
+            ui.get_by_role("textbox", name="Instruction et critères").fill("Test navigateur isolé")
+            checkbox = ui.get_by_test_id("stCheckbox").filter(has_text="J’ai vérifié".replace("’", "'"))
             checkbox.get_by_text("J'ai vérifié la nécessité et l'absence de doublon", exact=True).click()
             expect(checkbox.get_by_role("checkbox")).to_be_checked()
-            page.get_by_role("button", name="Créer en simulation").click()
+            ui.get_by_role("button", name="Créer en simulation").click()
             step = "find created task"
-            status.get_by_role("combobox").click()
-            page.get_by_role("option", name="Tous", exact=True).click()
+            # Reload to synchronize with the completed form rerun and reset filters.
+            page.reload(wait_until="domcontentloaded")
+            expect(ui.get_by_role("heading", name="Fiche de tâche")).to_be_visible()
+            expect(status).to_contain_text("Tous")
             search.fill("CI browser task")
             search.press("Enter")
-            expect(page.get_by_text("Tâche à réaliser : CI browser task", exact=True)).to_be_visible()
+            expect(ui.get_by_text("Tâche à réaliser : CI browser task", exact=True)).to_be_visible()
             step = "append journal"
-            page.get_by_role("textbox", name="Justification / transmission").fill("CI journal browser")
-            page.get_by_role("button", name="Appliquer uniquement à la simulation").click()
-            expect(page.get_by_role("textbox", name="H — Commentaire IA (intégral, lecture seule)")).to_have_value(re.compile("CI journal browser"))
-        expect(page.get_by_test_id("stException")).to_have_count(0)
+            ui.get_by_role("textbox", name="Justification / transmission").fill("CI journal browser")
+            ui.get_by_role("button", name="Appliquer uniquement à la simulation").click()
+            expect(ui.get_by_role("textbox", name="H — Commentaire IA (intégral, lecture seule)")).to_have_value(re.compile("CI journal browser"))
+        expect(ui.get_by_test_id("stException")).to_have_count(0)
         print("PASS:", args.url)
         page.screenshot(path=str(out / "success.png"), full_page=True)
     except Exception:
