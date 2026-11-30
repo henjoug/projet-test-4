@@ -170,3 +170,89 @@ def test_T22_ui_no_detail_when_filter_has_no_match(tmp_path, monkeypatch):
     assert fake.id_options == []
     assert fake.tables == []
     assert "Aucune tâche ne correspond aux filtres." in fake.notices
+
+
+def test_T23_ui_create_task_via_simulated_form(tmp_path, monkeypatch):
+    """The actual UI submit path must create only a fictitious JSON task."""
+    original_input = FakeStreamlit.text_input
+    original_area = FakeStreamlit.text_area
+
+    def entered_text(self, label, value=""):
+        if label == "Description de la nouvelle tâche":
+            return "Tâche créée par test UI"
+        return original_input(self, label, value)
+
+    def entered_area(self, label, value="", **kwargs):
+        if label == "Instruction et critères":
+            return "Vérifier la création simulée"
+        return original_area(self, label, value, **kwargs)
+
+    monkeypatch.setattr(FakeStreamlit, "text_input", entered_text)
+    monkeypatch.setattr(FakeStreamlit, "text_area", entered_area)
+    monkeypatch.setattr(
+        FakeStreamlit, "form_submit_button",
+        lambda self, label: label == "Créer en simulation",
+    )
+    monkeypatch.setattr(
+        FakeStreamlit, "checkbox",
+        lambda self, label, value=False: (
+            True if "absence de doublon" in label else value
+        ),
+    )
+    monkeypatch.setattr(FakeStreamlit, "rerun", lambda self: None, raising=False)
+
+    fake = _run_app(tmp_path, monkeypatch, "Simulation locale")
+    tasks = LocalJSONStore(tmp_path / "demo_store.json").read_tasks()
+    assert fake.errors == []
+    assert len(tasks) == 2
+    assert tasks[1].id == "LOG-002"
+    assert tasks[1].status == "À faire"
+    assert tasks[1].description == "Tâche créée par test UI"
+    assert tasks[1].creator_chat == "Chat 002"
+
+
+def test_T24_ui_journal_submit_appends_H(tmp_path, monkeypatch):
+    """Submitting a journal form preserves the entire previous history."""
+    original_area = FakeStreamlit.text_area
+
+    def entered_area(self, label, value="", **kwargs):
+        if label == "Justification / transmission":
+            return "Note ajoutée par formulaire UI simulé"
+        return original_area(self, label, value, **kwargs)
+
+    monkeypatch.setattr(FakeStreamlit, "text_area", entered_area)
+    monkeypatch.setattr(
+        FakeStreamlit, "form_submit_button",
+        lambda self, label: label == "Appliquer uniquement à la simulation",
+    )
+    monkeypatch.setattr(FakeStreamlit, "rerun", lambda self: None, raising=False)
+
+    fake = _run_app(tmp_path, monkeypatch, "Simulation locale")
+    task = LocalJSONStore(tmp_path / "demo_store.json").read_tasks()[0]
+    assert fake.errors == []
+    assert task.history.startswith("[SIMULATION] Cahier des charges fictif produit.")
+    assert "Note ajoutée par formulaire UI simulé" in task.history
+    assert task.session_id == "SIM-SESSION-001"
+
+
+def test_T25_ui_invalid_claim_does_not_mutate_json(tmp_path, monkeypatch):
+    """A completed task cannot be claimed again from the UI."""
+    original_select = FakeStreamlit.selectbox
+
+    def choose_claim(self, label, options):
+        if label == "Action":
+            return "Prise en charge"
+        return original_select(self, label, options)
+
+    monkeypatch.setattr(FakeStreamlit, "selectbox", choose_claim)
+    monkeypatch.setattr(
+        FakeStreamlit, "form_submit_button",
+        lambda self, label: label == "Appliquer uniquement à la simulation",
+    )
+
+    fake = _run_app(tmp_path, monkeypatch, "Simulation locale")
+    task = LocalJSONStore(tmp_path / "demo_store.json").read_tasks()[0]
+    assert len(fake.errors) == 1
+    assert "Impossible de prendre en charge" in fake.errors[0]
+    assert task.status == "Fait"
+    assert task.history == "[SIMULATION] Cahier des charges fictif produit."
