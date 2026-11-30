@@ -39,7 +39,7 @@ python -m pytest -q
 python -m compileall -q app.py models.py planning_store.py task_service.py tests
 ```
 
-Les tests T01–T12 sont présents (T02 est paramétré sur 9 et 11 colonnes), ainsi que les contrôles T13–T20 de non-régression, validation HTTPS, intégrité de K et parcours simulés de l'interface. **27 tests ont été exécutés et réussis le 30/11/2026 sur la branche candidate V0.4 ; cette reprise sur `main` n'a pas fait l'objet d'une nouvelle exécution indépendante.** `test_ui_smoke.py` remplace les appels Streamlit par un faux module : il teste l'exécution du code des parcours UI, **pas le rendu dans un navigateur**. Les tests utilisent exclusivement des fichiers temporaires et des données fictives. Aucun test Google réel n'est effectué par cette suite.
+Les tests T01–T12 sont présents (T02 est paramétré sur 9 et 11 colonnes), ainsi que les contrôles T13–T20 de non-régression, validation HTTPS, intégrité de K et parcours simulés de l'interface. **30 tests sur 30 réussis le 30/11/2026 sous Python 3.13.5, à partir des fichiers dont les empreintes Git correspondent exactement à la V0.4 de `main` après intégration de T23–T25 (commit `8a0e92abd1b50d07cd735f8ebc7d792114121913`).** Les 27 tests précédents avaient déjà réussi sur la branche candidate V0.4 ; les trois nouveaux couvrent création simulée, journal H et refus d'une prise en charge invalide. Voir [`TEST_REPORT_V0_4_CHAT010.md`](TEST_REPORT_V0_4_CHAT010.md). `test_ui_smoke.py` remplace les appels Streamlit par un faux module : il teste l'exécution du code des parcours UI, **pas le rendu dans un navigateur**. Les tests utilisent exclusivement des fichiers temporaires et des données fictives. Aucun test Google réel n'est effectué par cette suite.
 
 ## Structure
 
@@ -50,6 +50,7 @@ Les tests T01–T12 sont présents (T02 est paramétré sur 9 et 11 colonnes), a
 - `tests/` : tests d'acceptation et tests d'intégrité.
 - `.streamlit/secrets.toml.example` : indication de configuration, sans secret.
 - `TEST_REPORT.md` : résultats vérifiés du 30/11/2026 pour V0.3.
+- `TEST_REPORT_V0_4_CHAT010.md` : 30 tests automatisés locaux V0.4 réussis ; limites du navigateur et de la CI documentées.
 - `TEST_REPORT_V0_1_ARCHIVE.md` et `TEST_REPORT_V0_2_ARCHIVE.md` : rapports précédents préservés.
 
 ## Limites et prochaine étape
