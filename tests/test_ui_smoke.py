@@ -143,6 +143,7 @@ def test_T16_ui_simulated_entry_displays_multilink_K(tmp_path, monkeypatch):
 
 
 def test_T17_ui_google_readonly_missing_auth_shows_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("PLANNING_PRIVATE_DEPLOYMENT", "1")
     monkeypatch.delenv("GOOGLE_CREDENTIALS_PATH", raising=False)
     fake = _run_app(tmp_path, monkeypatch, "Google Sheets (lecture seule)")
     assert len(fake.errors) == 1
