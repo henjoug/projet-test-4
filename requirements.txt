@@ -1,0 +1,4 @@
+streamlit>=1.38,<2
+# Optional, only for explicitly enabled Google Sheets read-only access:
+gspread>=6,<7
+google-auth>=2,<3
