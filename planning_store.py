@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from dataclasses import replace
 
-from models import (PROJECT, SPREADSHEET_ID, HEADERS, Task, ContractError,
+from models import (PROJECT, SPREADSHEET_ID, SHEET_ID, HEADERS, Task, ContractError,
                     ConflictError, ValidationError, validate_headers)
 
 
@@ -112,11 +112,13 @@ class GoogleSheetsReadOnlyStore:
             from google.oauth2.service_account import Credentials
         except ImportError as exc:
             raise RuntimeError("Installer les dépendances gspread et google-auth") from exc
+        if not SPREADSHEET_ID or not SHEET_ID:
+            raise ValidationError("Configuration privée du planning absente")
         scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
         credentials = Credentials.from_service_account_file(self.credentials_path, scopes=scopes)
         client = gspread.authorize(credentials)
         sheet = client.open_by_key(SPREADSHEET_ID).worksheet(PROJECT)
-        if sheet.id != 589883327:
+        if str(sheet.id) != SHEET_ID:
             raise ContractError("L'identifiant d'onglet ne correspond pas au projet autorisé")
         values = sheet.get_all_values()
         if not values:
