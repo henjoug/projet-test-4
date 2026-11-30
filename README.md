@@ -1,8 +1,8 @@
-> **Version V0.3 provisoire (30/11/2026).** Corrige la validation des liens HTTPS pour toutes les transitions et protège K contre le remplacement direct dans la simulation. Ne constitue pas une recette navigateur.
+> **Version V0.3 provisoire (30/11/2026).** Corrige la validation des liens HTTPS pour toutes les transitions et protège K contre le remplacement direct dans la simulation. Déployée sur Streamlit Community Cloud ; la recette complète des parcours navigateur reste à démontrer.
 
 # Projet test 4 — Prototype de suivi des tâches IA V0.3
 
-**Statut : démonstration locale, non déployée, non connectée en écriture à Google Sheets.**
+**Statut : démonstration Streamlit déployée (simulation JSON), non connectée en écriture à Google Sheets.** [Ouvrir l’application](https://projet-test-4.streamlit.app/). Le 30/11/2026, l’utilisateur a confirmé son ouverture et son fonctionnement dans Google Chrome. Cette déclaration ne constitue pas une recette fonctionnelle indépendante de tous les écrans.
 
 Ce prototype Streamlit répond à la tâche `LOG-002`, selon le document de spécification V0.2. Cette version est une correction incrémentale de V0.2, pas une reconstruction du projet. Il utilise **exactement les douze colonnes A:L** et **le nom de l'onglet** pour identifier le projet. Le mode local crée un fichier `demo_store.json` avec **des données fictives**, et n'ouvre jamais le planning officiel pour écrire. Aucun autre projet n'est traité.
 
@@ -17,7 +17,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Par défaut : « Simulation locale ». L'application crée `demo_store.json` au premier lancement. Conserver ce fichier pour retrouver les modifications simulées, ou le supprimer pour réinitialiser le jeu de démonstration. Ne jamais remplacer un fichier de production par ce JSON.
+Par défaut : « Simulation locale ». L'application crée `demo_store.json` au premier lancement. Conserver ce fichier pour retrouver les modifications simulées, ou le supprimer pour réinitialiser le jeu de démonstration. Ne jamais remplacer un fichier de production par ce JSON. **Attention au déploiement public : le fichier JSON est commun aux sessions servies par le même processus, sans isolation par utilisateur et sans garantie de persistance au redémarrage. Ne saisir que des données fictives non sensibles.**
 
 ## Fonctions
 
@@ -56,7 +56,7 @@ Les tests T01–T12 sont présents (T02 est paramétré sur 9 et 11 colonnes), a
 1. Le mode Google est volontairement **lecture seule**. Toute écriture réelle nécessitera un adaptateur distinct avec contrôles de validation, relecture pré-écriture, réconciliation d'erreur et relecture après écriture. La lecture puis l'écriture Google ne forment pas automatiquement une opération atomique.
 2. La preuve HTTPS et l'attestation de validation sont saisies par l'opérateur : elles ne sont **pas vérifiées automatiquement** sur le web par la démo.
 3. Les opérations JSON locales ne garantissent pas l'exclusivité entre processus indépendants. Démo mono-opérateur uniquement.
-4. Lancement Streamlit / rendu navigateur : toujours à confirmer dans un environnement où Streamlit est installé. Ne pas confondre compilation Python et test de l'interface.
+4. Déploiement Streamlit Community Cloud effectué sur `main` / `app.py` ; fonctionnement dans Google Chrome déclaré par l’utilisateur le 30/11/2026. La recette indépendante complète (affichage, filtres, fiche A:L, H/K, création, transitions, erreurs) n'est pas attestée. Une tentative de consultation externe automatisée n'a pas permis d'accéder à l'interface ; ce résultat ne démontre pas que l'application est en panne.
 5. Le document V0.2 est un cadrage fonctionnel, pas un plan directeur définitivement approuvé.
 
 **Sources :** [Planning — Projet test 4](https://docs.google.com/spreadsheets/d/1ILOcgtQjYnmHzg7GBXZ-wcBaeBTldXJ8WbrgYhK2tko/edit#gid=589883327) ; [spécification V0.2](https://docs.google.com/document/d/1pAuB00NBCFGyd685eFSQyAYRbdP1PgiYO28yHauxI3I/edit).
