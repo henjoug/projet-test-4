@@ -14,7 +14,10 @@ st.caption("Projet test 4 · Contrat A:L (12 colonnes) · prototype V0.4 (recett
 
 with st.sidebar:
     st.header("Environnement")
-    mode = st.radio("Source des données", ["Simulation locale", "Google Sheets (lecture seule)"], index=0)
+    sources = ["Simulation locale"]
+    if os.environ.get("PLANNING_PRIVATE_DEPLOYMENT") == "1":
+        sources.append("Google Sheets (lecture seule)")
+    mode = st.radio("Source des données", sources, index=0)
     st.info("Aucune écriture Google réelle n'est possible depuis ce prototype.")
 
 read_only = mode != "Simulation locale"
