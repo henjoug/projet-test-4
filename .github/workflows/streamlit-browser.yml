@@ -43,6 +43,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: streamlit-browser-results
-          path: browser-results/
+          path: browser-results/local/
           retention-days: 7
           if-no-files-found: warn
