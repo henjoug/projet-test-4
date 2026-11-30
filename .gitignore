@@ -5,3 +5,9 @@ __pycache__/
 *.json.tmp
 credentials*.json
 service-account*.json
+demo_store.json
+.env
+.env.*
+browser-results/
+*.pem
+*.key
