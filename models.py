@@ -58,3 +58,39 @@ class Task:
 
     def as_row(self):
         return [getattr(self, fld.name) for fld in fields(self)]
+
+def render_channel_status():
+    """Public, read-only entry point: no consumer inputs or Drive access."""
+    import streamlit as st
+
+    st.set_page_config(page_title="CANAL-VERIF", layout="centered")
+    st.title("CANAL-VERIF")
+    st.caption("Projet test 4 — canal mutualisé de vérification")
+    st.success("Mode démonstration : auto-tests synthétiques disponibles dans GitHub Actions.")
+    st.warning(
+        "Tests des applications des autres projets non activés. "
+        "Aucun code, fichier, résultat privé ou secret ne doit être transmis ici."
+    )
+    st.subheader("Contrôler le canal")
+    st.write(
+        "Les auto-tests vérifient des applications Streamlit fictives, "
+        "leur affichage dans Chromium et les protections du contrat d'entrée."
+    )
+    st.link_button(
+        "Voir les exécutions GitHub Actions",
+        "https://github.com/henjoug/projet-test-4/actions/workflows/canal-selftest.yml",
+    )
+    st.subheader("Applications des autres projets")
+    st.info(
+        "L'envoi d'une application privée et le retour d'un rapport privé "
+        "dans Google Drive ne sont pas encore disponibles. "
+        "Le canal doit être validé de bout en bout avant son ouverture."
+    )
+    st.caption(
+        "Cette page ne propose aucun formulaire, téléchargement, "
+        "accès à Google Drive ni lancement de tests de données privées."
+    )
+
+
+if __name__ == "__main__":
+    render_channel_status()
