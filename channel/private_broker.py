@@ -137,7 +137,8 @@ class PrivateDriveBroker:
     """Fail-closed per-process policy; no untrusted application code execution."""
 
     def __init__(self, tenants: Mapping[str, Tenant], reader: DriveReader, private_root: Path,
-                 clock: Callable[[], float] = time.time, replay_ledger: SQLiteReplayLedger | None = None):
+                 clock: Callable[[], float] = time.time, replay_ledger: SQLiteReplayLedger | None = None,
+                 max_active_stages: int = 4):
         root = Path(private_root)
         if root.is_symlink() or not root.is_dir():
             raise ValueError("private_root must be an existing real directory")
@@ -153,6 +154,11 @@ class PrivateDriveBroker:
         self._used: dict[tuple[str, str], int] = {}
         self._lock = threading.Lock()
         self._replay_ledger = replay_ledger
+        # Fail closed on excess concurrent intake; each active stage may hold
+        # up to 8 MiB of verified payload. This limit is per process only.
+        if type(max_active_stages) is not int or not 1 <= max_active_stages <= 32:
+            raise ValueError("max_active_stages must be between 1 and 32")
+        self._slots = threading.BoundedSemaphore(max_active_stages)
 
     def _authorize(self, ticket: str) -> tuple[str, DriveItem]:
         if not isinstance(ticket, str) or len(ticket) > 2048 or ticket.count(".") != 1:
@@ -205,17 +211,23 @@ class PrivateDriveBroker:
     def stage(self, ticket: str) -> Iterator[Path]:
         """Yield a single verified private file; purge it on normal or error exit."""
         tenant_id, item = self._authorize(ticket)  # always precedes Drive read
-        payload = self._reader.read(tenant_id, item)
-        if not isinstance(payload, bytes) or len(payload) > item.max_bytes:
-            raise BrokerDenied("invalid Drive payload")
-        if not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), item.sha256):
-            raise BrokerDenied("Drive payload integrity mismatch")
-        with tempfile.TemporaryDirectory(prefix="canal-private-", dir=self._root) as name:
-            filename = Path(name) / "payload.bin"  # never derived from user input
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-            if hasattr(os, "O_NOFOLLOW"):
-                flags |= os.O_NOFOLLOW
-            fd = os.open(filename, flags, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(payload)
-            yield filename
+        if not self._slots.acquire(blocking=False):
+            raise BrokerDenied("private intake capacity exceeded")
+        try:
+            payload = self._reader.read(tenant_id, item)
+            if not isinstance(payload, bytes) or len(payload) > item.max_bytes:
+                raise BrokerDenied("invalid Drive payload")
+            if not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), item.sha256):
+                raise BrokerDenied("Drive payload integrity mismatch")
+            with tempfile.TemporaryDirectory(prefix="canal-private-", dir=self._root) as name:
+                filename = Path(name) / "payload.bin"  # never derived from user input
+                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                if hasattr(os, "O_NOFOLLOW"):
+                    flags |= os.O_NOFOLLOW
+                fd = os.open(filename, flags, 0o600)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(payload)
+                yield filename
+        finally:
+            # Also release after Drive errors, integrity failures and caller exceptions.
+            self._slots.release()

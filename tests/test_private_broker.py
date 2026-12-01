@@ -143,6 +143,52 @@ class BrokerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             make_ticket("tenant-a", "fixture", 1100, "too-short", KEY_A)
 
+    def test_bounded_intake_refuses_excess_without_reading_drive(self):
+        broker = PrivateDriveBroker({
+            "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+        }, self.reader, Path(self.tmp.name), clock=lambda: 1000,
+            max_active_stages=1)
+        with broker.stage(self.ticket()) as active:
+            self.assertTrue(active.exists())
+            with self.assertRaisesRegex(BrokerDenied, "capacity"):
+                with broker.stage(self.ticket()):
+                    pass
+            self.assertEqual(len(self.reader.reads), 1)
+        with broker.stage(self.ticket()) as next_stage:
+            self.assertEqual(next_stage.read_bytes(), A)
+        self.assertEqual(len(self.reader.reads), 2)
+        self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
+
+    def test_bounded_intake_slot_released_after_drive_failure(self):
+        class FailOnceReader:
+            def __init__(self):
+                self.calls = 0
+
+            def read(self, tenant_id, item):
+                self.calls += 1
+                if self.calls == 1:
+                    raise BrokerDenied("synthetic Drive failure")
+                return A
+
+        reader = FailOnceReader()
+        broker = PrivateDriveBroker({
+            "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+        }, reader, Path(self.tmp.name), clock=lambda: 1000,
+            max_active_stages=1)
+        with self.assertRaisesRegex(BrokerDenied, "synthetic Drive failure"):
+            with broker.stage(self.ticket()):
+                pass
+        with broker.stage(self.ticket()) as path:
+            self.assertEqual(path.read_bytes(), A)
+        self.assertEqual(reader.calls, 2)
+
+    def test_bounded_intake_configuration_rejects_invalid_capacity(self):
+        for capacity in (0, -1, 33, True, "2"):
+            with self.subTest(capacity=capacity), self.assertRaises(ValueError):
+                PrivateDriveBroker({
+                    "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+                }, self.reader, Path(self.tmp.name), max_active_stages=capacity)
+
     def test_sqlite_ledger_prevents_replay_between_broker_instances(self):
         """Two independent broker instances cannot reuse one signed ticket."""
         ledger_path = Path(self.tmp.name) / "nonces.sqlite"

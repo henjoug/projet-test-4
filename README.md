@@ -16,6 +16,10 @@ Le workflow réutilisable **refuse les appels de tout dépôt extérieur** avant
 
 Le stockage privé, les autorisations et les résultats des jeux de test Drive A/B sont consignés dans la documentation privée du projet (référence CANAL-VERIF), **pas dans ce dépôt**. Une future ouverture à des projets réels exige la mise en place et la recette d'un moteur isolé disposant d'un transport Drive authentifié, sans transmission de contenus privés à GitHub Actions.
 
+## Limite des entrées privées simultanées (prototype)
+
+Le composant expérimental `PrivateDriveBroker` borne désormais les espaces de réception actifs avec `max_active_stages` (4 par défaut, de 1 à 32). Une demande au-delà de ce seuil est refusée avant toute lecture Drive, puis la capacité est restituée après sortie normale, exception de lecture ou erreur du consommateur. **Cette protection n'est valable que dans un processus** : elle ne remplace pas un quota distribué, une isolation par conteneur, un hôte privé, une authentification OAuth indépendante ou la purge après arrêt brutal. Les tests associés utilisent exclusivement des données fictives.
+
 ## Conditions de sécurité et limites
 
 Le workflow générique utilise `contents: read`, ne propage pas de secrets, ne persiste pas les identifiants de checkout et ne charge aucun artefact de test. **Ne jamais transmettre d'information confidentielle en paramètre de workflow ou dans les journaux publics.**
