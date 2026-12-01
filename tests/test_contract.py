@@ -58,6 +58,22 @@ class TestInputPolicy(unittest.TestCase):
                 f"CANAL fixture {text}",
             )
 
+    def test_allowed_public_status_page(self):
+        smoke.validate_synthetic_request(
+            "henjoug/projet-test-4", "models.py",
+            "channel/fixtures/requirements.txt", "", "false", "CANAL-VERIF",
+        )
+
+    def test_status_page_cannot_enable_private_modes(self):
+        baseline = ["henjoug/projet-test-4", "models.py",
+                    "channel/fixtures/requirements.txt", "", "false", "CANAL-VERIF"]
+        for index, bad in ((0, "other/project"), (3, "https://test.streamlit.app"),
+                           (4, "true"), (5, "SECRET")):
+            case = baseline.copy()
+            case[index] = bad
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                smoke.validate_synthetic_request(*case)
+
     def test_reject_other_repository(self):
         with self.assertRaisesRegex(ValueError, "Synthetic-only"):
             smoke.validate_synthetic_request(
