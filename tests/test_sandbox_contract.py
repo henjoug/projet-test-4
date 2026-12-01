@@ -44,7 +44,7 @@ class SandboxContractTests(unittest.TestCase):
         plan = self.plan()
         cmd = plan.argv
         self.assertEqual(plan.image_digest, IMAGE)
-        self.assertEqual(cmd[0], "/usr/bin/podman")
+        self.assertEqual(cmd[:3], ("/usr/bin/podman", "--remote=false", "run"))
         for opt in ("--pull=never", "--network=none", "--read-only",
                     "--cap-drop=all", "--security-opt=no-new-privileges",
                     "--log-driver=none", "--pids-limit=64",

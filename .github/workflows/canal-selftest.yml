@@ -51,5 +51,7 @@ jobs:
         run: python -m unittest discover -s tests -p test_stage_recovery.py -v
       - name: Synthetic rootless sandbox planning tests (never execute containers)
         run: python -m unittest discover -s tests -p test_sandbox_contract.py -v
+      - name: Synthetic local rootless host preflight tests (no Podman execution)
+        run: python -m unittest discover -s tests -p test_host_preflight.py -v
       - name: Python syntax checks
         run: python -m compileall -q channel tests/test_contract.py
