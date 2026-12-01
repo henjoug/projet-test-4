@@ -64,6 +64,23 @@ class TestInputPolicy(unittest.TestCase):
             "channel/fixtures/requirements.txt", "", "false", "CANAL-VERIF",
         )
 
+    def test_allowed_public_status_cloud_smoke(self):
+        smoke.validate_synthetic_request(
+            "henjoug/projet-test-4", "models.py",
+            "channel/fixtures/requirements.txt", "https://projet-test-4.streamlit.app/",
+            "false", "CANAL-VERIF",
+        )
+
+    def test_fixtures_cannot_use_cloud_url(self):
+        for suffix, label in (("a", "A"), ("b", "B")):
+            with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                smoke.validate_synthetic_request(
+                    "henjoug/projet-test-4",
+                    f"channel/fixtures/synthetic_app_{suffix}.py",
+                    "channel/fixtures/requirements.txt",
+                    "https://projet-test-4.streamlit.app/", "false", f"CANAL fixture {label}",
+                )
+
     def test_status_page_cannot_enable_private_modes(self):
         baseline = ["henjoug/projet-test-4", "models.py",
                     "channel/fixtures/requirements.txt", "", "false", "CANAL-VERIF"]
@@ -111,6 +128,8 @@ class TestInputPolicy(unittest.TestCase):
         self.assertIn('expected: CANAL fixture A', selftest)
         self.assertIn('expected: CANAL fixture B', selftest)
         self.assertIn('expected_text: ${{ matrix.expected }}', selftest)
+        self.assertIn('cloud_url: ${{ matrix.cloud }}', selftest)
+        self.assertIn('cloud: https://projet-test-4.streamlit.app/', selftest)
         try:
             import yaml
         except ImportError:
