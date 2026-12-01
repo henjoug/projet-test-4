@@ -58,27 +58,65 @@ def assert_expected(page, expected_text: str) -> None:
     page.get_by_text(expected_text, exact=True).first.wait_for(state="visible", timeout=15000)
 
 
-def run(url: str, mode: str, expected_text: str = "") -> None:
-    validate_target(url, mode)
-    from playwright.sync_api import sync_playwright
+# These identifiers are safe to expose in a *public* GitHub Actions job.
+# Never print raw Playwright errors, page contents, screenshots, redirects, or URLs.
+_DIAGNOSTIC_PHASES = frozenset((
+    "validate_target", "launch_browser", "navigate_document",
+    "check_http_status", "streamlit_visible", "streamlit_exception",
+    "expected_text",
+))
 
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
-        try:
-            context = browser.new_context(ignore_https_errors=False)
+
+def safe_failure_message(mode: str, phase: str, exc: Exception) -> str:
+    """Describe where a smoke failed without echoing any untrusted detail."""
+    safe_mode = mode if mode in ("local", "cloud") else "unknown"
+    safe_phase = phase if phase in _DIAGNOSTIC_PHASES else "unknown"
+    reason = "timeout" if type(exc).__name__ == "TimeoutError" else "error"
+    return f"FAIL {safe_mode}: phase={safe_phase}; reason={reason}"
+
+
+class BrowserSmokeFailure(RuntimeError):
+    """A sanitized error message, safe for public Actions logs."""
+
+
+def run(url: str, mode: str, expected_text: str = "") -> None:
+    phase = "validate_target"
+    try:
+        validate_target(url, mode)
+        from playwright.sync_api import sync_playwright
+
+        phase = "launch_browser"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
             try:
-                page = context.new_page()
-                page.goto(url, wait_until="domcontentloaded", timeout=45000)
-                page.locator('[data-testid="stApp"]').wait_for(state="visible", timeout=60000)
-                page.wait_for_timeout(1500)
-                if page.locator('[data-testid="stException"]').count():
-                    raise RuntimeError("Streamlit exception visible")
-                assert_expected(page, expected_text)
-                print(f"PASS {mode}: Streamlit visible; no in-app exception; expected label checked if provided")
+                context = browser.new_context(ignore_https_errors=False)
+                try:
+                    page = context.new_page()
+                    phase = "navigate_document"
+                    response = page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                    phase = "check_http_status"
+                    if response is None:
+                        raise RuntimeError("No document response")
+                    # Only a numeric status is logged; do not expose the
+                    # final URL or the server's potentially private response.
+                    print(f"INFO {mode}: document_http_status={int(response.status)}", flush=True)
+                    if response.status >= 400:
+                        raise RuntimeError("Document response not successful")
+                    phase = "streamlit_visible"
+                    page.locator('[data-testid="stApp"]').wait_for(state="visible", timeout=60000)
+                    page.wait_for_timeout(1500)
+                    phase = "streamlit_exception"
+                    if page.locator('[data-testid="stException"]').count():
+                        raise RuntimeError("Streamlit exception visible")
+                    phase = "expected_text"
+                    assert_expected(page, expected_text)
+                    print(f"PASS {mode}: Streamlit visible; no in-app exception; expected label checked if provided")
+                finally:
+                    context.close()
             finally:
-                context.close()
-        finally:
-            browser.close()
+                browser.close()
+    except Exception as exc:
+        raise BrowserSmokeFailure(safe_failure_message(mode, phase, exc)) from None
 
 
 if __name__ == "__main__":
@@ -89,6 +127,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         run(args.url, args.mode, args.expected_text)
-    except Exception:
-        print(f"FAIL {args.mode}: browser smoke check (inspect locally)")
+    except BrowserSmokeFailure as exc:
+        print(str(exc))
         raise SystemExit(1)
