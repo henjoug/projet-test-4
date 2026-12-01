@@ -37,3 +37,9 @@ Le broker marque désormais chaque répertoire temporaire de réception avec un 
 Le workflow générique utilise `contents: read`, ne propage pas de secrets, ne persiste pas les identifiants de checkout et ne charge aucun artefact de test. **Ne jamais transmettre d'information confidentielle en paramètre de workflow ou dans les journaux publics.**
 
 Les tests synthétiques ne valident pas à eux seuls l'isolation de plusieurs dépôts consommateurs, la séparation des droits, le transport privé de données ni la recette de bout en bout sur des projets tiers. L'usage généralisé nécessite ces vérifications et une autorisation explicite. **FEU VERT : NON.**
+
+## Contrat de préparation d'une sandbox privée (expérimental)
+
+`channel/sandbox_contract.py` construit **uniquement un plan de commande** pour un futur hôte POSIX privé utilisant Podman rootless. Il refuse GitHub Actions, les processus hôtes privilégiés, un état Podman qui ne confirme pas rootless, les images non épinglées par empreinte SHA-256 et les stages privés non conformes (permissions, marqueur, liens symboliques, taille). Le plan demande un conteneur sans réseau, rootfs en lecture seule, capacités supprimées, limites CPU/mémoire/processus et montage d'un seul fichier de stage en lecture seule. Les tests sont fictifs et **ne lancent aucun conteneur**.
+
+**Il ne s'agit ni d'un exécuteur opérationnel ni d'une attestation de sécurité.** La donnée `trusted_host_info` ne doit venir que d'un contrôle réalisé par le service privé sur l'hôte réel : un appelant malveillant pourrait la falsifier. Restent notamment à résoudre : installation et contrôle réel de Podman rootless, approvisionnement et audit de l'image vérificatrice, protection contre les changements de chemin entre inspection et montage, arrêt forcé et purge après crash, confinement des sorties/logs et gestion privée des résultats. Aucun accès aux consommateurs ni feu vert n'est autorisé par ce composant.
