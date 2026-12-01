@@ -22,6 +22,11 @@ on:
         type: boolean
         required: false
         default: false
+      expected_text:
+        description: Optional visible, non-secret, exact UI text to verify (e.g. synthetic fixture label)
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -32,6 +37,7 @@ jobs:
       APP_ENTRY: ${{ inputs.app_entry }}
       REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
       CLOUD_URL: ${{ inputs.cloud_url }}
+      EXPECTED_TEXT: ${{ inputs.expected_text }}
       PYTHONUNBUFFERED: '1'
     steps:
       - name: Checkout consumer repo (credentials not persisted)
@@ -100,10 +106,10 @@ jobs:
               raise SystemExit("Local Streamlit health failed")
           PY
       - name: Local browser smoke (no interactions)
-        run: python .canal-verif/channel/browser_smoke.py --url http://127.0.0.1:8501/ --mode local
+        run: python .canal-verif/channel/browser_smoke.py --url http://127.0.0.1:8501/ --mode local --expected-text "$EXPECTED_TEXT"
       - name: Cloud browser smoke (no interactions)
         if: ${{ inputs.cloud_url != '' }}
-        run: python .canal-verif/channel/browser_smoke.py --url "$CLOUD_URL" --mode cloud
+        run: python .canal-verif/channel/browser_smoke.py --url "$CLOUD_URL" --mode cloud --expected-text "$EXPECTED_TEXT"
       - name: Short summary (no artifacts)
         if: always()
         shell: bash
