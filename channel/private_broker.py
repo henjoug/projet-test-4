@@ -26,6 +26,7 @@ from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .replay_ledger import SQLiteReplayLedger
+from .stage_recovery import write_stage_marker
 
 
 class BrokerDenied(Exception):
@@ -234,6 +235,7 @@ class PrivateDriveBroker:
             if not hmac.compare_digest(hashlib.sha256(payload).hexdigest(), item.sha256):
                 raise BrokerDenied("Drive payload integrity mismatch")
             with tempfile.TemporaryDirectory(prefix="canal-private-", dir=self._root) as name:
+                write_stage_marker(Path(name))  # content-free crash recovery marker
                 filename = Path(name) / "payload.bin"  # never derived from user input
                 flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
                 if hasattr(os, "O_NOFOLLOW"):
