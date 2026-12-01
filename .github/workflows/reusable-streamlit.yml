@@ -1,0 +1,111 @@
+name: Canal verification - Streamlit v0.7 candidate
+on:
+  workflow_call:
+    inputs:
+      app_entry:
+        description: Relative path to caller Streamlit entry point
+        type: string
+        required: false
+        default: app.py
+      requirements_file:
+        description: Relative path to caller requirements file
+        type: string
+        required: false
+        default: requirements.txt
+      cloud_url:
+        description: Optional public Streamlit Cloud app root (read-only smoke)
+        type: string
+        required: false
+        default: ''
+      run_project_pytest:
+        description: Run caller-owned pytest suite; only with safe synthetic data
+        type: boolean
+        required: false
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_ENTRY: ${{ inputs.app_entry }}
+      REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
+      CLOUD_URL: ${{ inputs.cloud_url }}
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Checkout consumer repo (credentials not persisted)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout fixed channel revision
+        uses: actions/checkout@v4
+        with:
+          repository: henjoug/projet-test-4
+          ref: ${{ job.workflow_sha }}
+          path: .canal-verif
+          persist-credentials: false
+      - name: Validate paths and public Cloud URL
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from importlib.util import spec_from_file_location, module_from_spec
+          for var, suffix in (("APP_ENTRY", ".py"), ("REQUIREMENTS_FILE", ".txt")):
+              raw = os.environ[var]
+              p = Path(raw)
+              if not raw or p.is_absolute() or ".." in p.parts or not raw.endswith(suffix) or not p.is_file():
+                  raise SystemExit(f"Invalid or missing input: {var}")
+          cloud = os.environ["CLOUD_URL"]
+          if cloud:
+              spec = spec_from_file_location("smoke", ".canal-verif/channel/browser_smoke.py")
+              mod = module_from_spec(spec)
+              spec.loader.exec_module(mod)
+              mod.validate_target(cloud, "cloud")
+          print("Input validation passed")
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ${{ inputs.requirements_file }}
+      - name: Install runtime and browser
+        shell: bash
+        run: |
+          python -m pip install -r "$REQUIREMENTS_FILE"
+          python -m pip install streamlit playwright pytest
+          python -m playwright install --with-deps chromium
+      - name: Optional project tests
+        if: ${{ inputs.run_project_pytest }}
+        shell: bash
+        run: python -m pytest -q --tb=line
+      - name: Start local Streamlit app
+        shell: bash
+        run: |
+          nohup python -m streamlit run "$APP_ENTRY" --server.headless=true --server.address=127.0.0.1 --server.port=8501 > "$RUNNER_TEMP/streamlit.log" 2>&1 &
+          python - <<'PY'
+          from urllib.request import urlopen
+          import time
+          for _ in range(60):
+              try:
+                  with urlopen("http://127.0.0.1:8501/_stcore/health", timeout=2) as response:
+                      if response.status == 200:
+                          print("Local Streamlit health OK")
+                          break
+              except Exception:
+                  pass
+              time.sleep(2)
+          else:
+              raise SystemExit("Local Streamlit health failed")
+          PY
+      - name: Local browser smoke (no interactions)
+        run: python .canal-verif/channel/browser_smoke.py --url http://127.0.0.1:8501/ --mode local
+      - name: Cloud browser smoke (no interactions)
+        if: ${{ inputs.cloud_url != '' }}
+        run: python .canal-verif/channel/browser_smoke.py --url "$CLOUD_URL" --mode cloud
+      - name: Short summary (no artifacts)
+        if: always()
+        shell: bash
+        run: |
+          printf '%s\n' 'Streamlit channel v0.7 candidate: see step statuses. No screenshots, archives, or source uploads.' >> "$GITHUB_STEP_SUMMARY"
