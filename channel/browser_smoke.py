@@ -42,7 +42,8 @@ def validate_synthetic_request(
         or app_entry not in fixtures
         or requirements_file != "channel/fixtures/requirements.txt"
         or expected_text != fixtures.get(app_entry)
-        or cloud_url
+        # Public status smoke is the only permitted network target; no caller app URL.
+        or (cloud_url and (app_entry != "models.py" or cloud_url != "https://projet-test-4.streamlit.app/"))
         or str(run_project_pytest).lower() != "false"
     ):
         raise ValueError("Synthetic-only channel: private Drive execution is not enabled")
