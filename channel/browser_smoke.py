@@ -35,6 +35,7 @@ def validate_synthetic_request(
     fixtures = {
         "channel/fixtures/synthetic_app_a.py": "CANAL fixture A",
         "channel/fixtures/synthetic_app_b.py": "CANAL fixture B",
+        "models.py": "CANAL-VERIF",
     }
     if (
         repository != "henjoug/projet-test-4"

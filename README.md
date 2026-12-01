@@ -2,6 +2,12 @@
 
 Ce dépôt public contient le **code générique** du canal mutualisé. Il ne doit **jamais** contenir les sources, livrables, secrets, résultats détaillés ou données privées des projets consommateurs, y compris dans les commits, logs GitHub Actions et artefacts.
 
+## Page de suivi Streamlit (publique, sans données de projet)
+
+L'entrée `models.py`, utilisée pour les essais historiques sur Streamlit Cloud, définit désormais une page simple d'état du canal. Le déploiement effectif de cette page sur Streamlit Cloud doit être vérifié séparément. Elle permet d'ouvrir les auto-tests GitHub Actions des fixtures fictives, sans champ de saisie, import de fichiers, connexion à Drive, journal de projet ou déclenchement de tests privés. Une éventuelle URL de déploiement n'est pas une preuve que le service privé est activé.
+
+**Parcours disponible aujourd'hui :** ouvrir la page Streamlit, suivre le lien GitHub Actions, puis lire le résultat des jobs `fixture-a`, `fixture-b`, `fixture-status` et `contract`. Les tests restent publics et synthétiques. **Parcours non disponible :** envoyer une application ou des résultats confidentiels d'un projet consommateur. Aucun projet externe ne peut invoquer le workflow réutilisable en mode exécution réelle.
+
 ## Workflows actifs
 
 - `.github/workflows/reusable-streamlit.yml` : workflow réutilisable (`workflow_call`) de contrôle Streamlit/Playwright sur un runner GitHub Actions, déclenché dans le contexte du dépôt appelant.

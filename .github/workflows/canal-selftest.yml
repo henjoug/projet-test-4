@@ -7,6 +7,7 @@ on:
       - '.github/workflows/canal-selftest.yml'
       - 'channel/**'
       - 'tests/test_contract.py'
+      - 'models.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +23,9 @@ jobs:
           - id: fixture-b
             entry: channel/fixtures/synthetic_app_b.py
             expected: CANAL fixture B
+          - id: fixture-status
+            entry: models.py
+            expected: CANAL-VERIF
     name: ${{ matrix.id }}
     uses: ./.github/workflows/reusable-streamlit.yml
     with:
@@ -54,4 +58,4 @@ jobs:
       - name: Synthetic local rootless host preflight tests (no Podman execution)
         run: python -m unittest discover -s tests -p test_host_preflight.py -v
       - name: Python syntax checks
-        run: python -m compileall -q channel tests/test_contract.py
+        run: python -m compileall -q channel models.py tests/test_contract.py
