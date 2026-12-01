@@ -45,5 +45,7 @@ jobs:
         run: python -m unittest discover -s tests -p test_contract.py -v
       - name: Synthetic private broker security tests (never access Drive)
         run: python -m unittest discover -s tests -p test_private_broker.py -v
+      - name: Synthetic private Drive result publication tests (never contact Drive)
+        run: python -m unittest discover -s tests -p test_private_results.py -v
       - name: Python syntax checks
         run: python -m compileall -q channel tests/test_contract.py
