@@ -47,10 +47,42 @@ class TestInputPolicy(unittest.TestCase):
             with self.subTest(t=t[:20]), self.assertRaises(ValueError):
                 smoke.assert_expected(Mock(), t)
 
+    def test_allowed_synthetic_requests(self):
+        for suffix, text in (("a", "A"), ("b", "B")):
+            smoke.validate_synthetic_request(
+                "henjoug/projet-test-4",
+                f"channel/fixtures/synthetic_app_{suffix}.py",
+                "channel/fixtures/requirements.txt",
+                "",
+                "false",
+                f"CANAL fixture {text}",
+            )
+
+    def test_reject_other_repository(self):
+        with self.assertRaisesRegex(ValueError, "Synthetic-only"):
+            smoke.validate_synthetic_request(
+                "another/consumer", "channel/fixtures/synthetic_app_a.py",
+                "channel/fixtures/requirements.txt", "", "false", "CANAL fixture A",
+            )
+
+    def test_reject_nonsynthetic_inputs(self):
+        baseline = ["henjoug/projet-test-4", "channel/fixtures/synthetic_app_a.py",
+                    "channel/fixtures/requirements.txt", "", "false", "CANAL fixture A"]
+        for index, bad in ((1, "app.py"), (2, "requirements.txt"),
+                           (3, "https://example.streamlit.app"),
+                           (4, "true"), (5, "PRIVATE DATA")):
+            case = baseline.copy()
+            case[index] = bad
+            with self.subTest(index=index), self.assertRaisesRegex(ValueError, "Synthetic-only"):
+                smoke.validate_synthetic_request(*case)
+
     def test_workflow_structure(self):
         yml = (ROOT / ".github/workflows/reusable-streamlit.yml").read_text()
         self.assertFalse((ROOT / ".github/workflows/streamlit-browser.yml").exists(), "obsolete demo workflow must stay disabled")
         self.assertIn("workflow_call:", yml)
+        self.assertIn('CALLER_REPOSITORY: ${{ github.repository }}', yml)
+        self.assertIn('if [ "$CALLER_REPOSITORY" != "henjoug/projet-test-4" ]; then', yml)
+        self.assertIn("mod.validate_synthetic_request(", yml)
         self.assertIn("ref: ${{ job.workflow_sha }}", yml)
         self.assertIn("permissions:\n  contents: read", yml)
         self.assertNotIn("upload-artifact", yml)
