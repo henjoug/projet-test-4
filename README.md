@@ -8,6 +8,8 @@ L'entrée `models.py`, utilisée pour les essais historiques sur Streamlit Cloud
 
 **Parcours disponible aujourd'hui :** ouvrir la page Streamlit, suivre le lien GitHub Actions, puis lire le résultat des jobs `fixture-a`, `fixture-b`, `fixture-status` et `contract`. Les tests restent publics et synthétiques. **Parcours non disponible :** envoyer une application ou des résultats confidentiels d'un projet consommateur. Aucun projet externe ne peut invoquer le workflow réutilisable en mode exécution réelle.
 
+**Contrôle de veille Cloud (public uniquement)** : le smoke navigateur peut cliquer sur le bouton exact de réveil de Streamlit Community Cloud seulement si la page publique de statut `https://projet-test-4.streamlit.app/` l'affiche, sans formulaire, dépôt externe, donnée privée ou capture. Cette action ne prouve ni la disponibilité permanente du Cloud ni l'ouverture du canal aux consommateurs. Toute autre URL et toute redirection hors de cet hôte sont exclues de cette interaction.
+
 ## Workflows actifs
 
 - `.github/workflows/reusable-streamlit.yml` : workflow réutilisable (`workflow_call`) de contrôle Streamlit/Playwright sur un runner GitHub Actions, déclenché dans le contexte du dépôt appelant.
