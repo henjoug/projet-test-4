@@ -18,8 +18,10 @@ jobs:
         include:
           - id: fixture-a
             entry: channel/fixtures/synthetic_app_a.py
+            expected: CANAL fixture A
           - id: fixture-b
             entry: channel/fixtures/synthetic_app_b.py
+            expected: CANAL fixture B
     name: ${{ matrix.id }}
     uses: ./.github/workflows/reusable-streamlit.yml
     with:
@@ -27,3 +29,4 @@ jobs:
       requirements_file: channel/fixtures/requirements.txt
       cloud_url: ''
       run_project_pytest: false
+      expected_text: ${{ matrix.expected }}
