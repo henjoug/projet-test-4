@@ -109,6 +109,20 @@ class TestInputPolicy(unittest.TestCase):
             with self.subTest(index=index), self.assertRaisesRegex(ValueError, "Synthetic-only"):
                 smoke.validate_synthetic_request(*case)
 
+    def test_safe_failure_shows_phase_without_raw_error(self):
+        raw = TimeoutError("private-secret https://untrusted.example/path?token=secret")
+        message = smoke.safe_failure_message("cloud", "streamlit_visible", raw)
+        self.assertEqual(message, "FAIL cloud: phase=streamlit_visible; reason=timeout")
+        self.assertNotIn("secret", message)
+        self.assertNotIn("https:", message)
+
+    def test_safe_failure_rejects_unrecognized_stage_and_mode(self):
+        raw = RuntimeError("API_KEY=do-not-print")
+        self.assertEqual(
+            smoke.safe_failure_message("do-not-print", "API_KEY=do-not-print", raw),
+            "FAIL unknown: phase=unknown; reason=error",
+        )
+
     def test_workflow_structure(self):
         yml = (ROOT / ".github/workflows/reusable-streamlit.yml").read_text()
         self.assertFalse((ROOT / ".github/workflows/streamlit-browser.yml").exists(), "obsolete demo workflow must stay disabled")
