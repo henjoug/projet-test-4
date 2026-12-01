@@ -58,11 +58,31 @@ def assert_expected(page, expected_text: str) -> None:
     page.get_by_text(expected_text, exact=True).first.wait_for(state="visible", timeout=15000)
 
 
+# A sleeping public Community Cloud app may answer 200 without an stApp element.
+# Only the hardcoded, public status page may receive this one fixed wake action.
+# No forms, arbitrary targets, consumer projects, or private data are involved.
+PUBLIC_STATUS_URL = "https://projet-test-4.streamlit.app/"
+PUBLIC_WAKE_LABEL = "Yes, get this app back up!"
+
+
+def wake_public_status_if_sleeping(page, url: str, mode: str) -> bool:
+    if mode != "cloud" or url != PUBLIC_STATUS_URL:
+        return False
+    # A redirect must never authorize interaction on another origin.
+    if urlsplit(page.url).hostname != "projet-test-4.streamlit.app":
+        return False
+    button = page.get_by_role("button", name=PUBLIC_WAKE_LABEL, exact=True)
+    if not button.is_visible():
+        return False
+    button.click(timeout=10000)
+    return True
+
+
 # These identifiers are safe to expose in a *public* GitHub Actions job.
 # Never print raw Playwright errors, page contents, screenshots, redirects, or URLs.
 _DIAGNOSTIC_PHASES = frozenset((
     "validate_target", "launch_browser", "navigate_document",
-    "check_http_status", "streamlit_visible", "streamlit_exception",
+    "check_http_status", "streamlit_visible", "cloud_wake", "streamlit_exception",
     "expected_text",
 ))
 
@@ -103,7 +123,17 @@ def run(url: str, mode: str, expected_text: str = "") -> None:
                     if response.status >= 400:
                         raise RuntimeError("Document response not successful")
                     phase = "streamlit_visible"
-                    page.locator('[data-testid="stApp"]').wait_for(state="visible", timeout=60000)
+                    timeout_ms = 60000
+                    if mode == "cloud":
+                        page.wait_for_timeout(1500)
+                        if wake_public_status_if_sleeping(page, url, mode):
+                            # Only a fixed action label is used; never log page contents.
+                            print("INFO cloud: public_sleep_wake_attempted", flush=True)
+                            phase = "cloud_wake"
+                            timeout_ms = 120000
+                    page.locator('[data-testid="stApp"]').wait_for(
+                        state="visible", timeout=timeout_ms
+                    )
                     page.wait_for_timeout(1500)
                     phase = "streamlit_exception"
                     if page.locator('[data-testid="stException"]').count():
