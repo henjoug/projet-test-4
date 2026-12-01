@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import stat
 import tempfile
 import threading
@@ -23,6 +24,8 @@ from typing import Callable, Iterator, Mapping, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from .replay_ledger import SQLiteReplayLedger
 
 
 class BrokerDenied(Exception):
@@ -134,7 +137,7 @@ class PrivateDriveBroker:
     """Fail-closed per-process policy; no untrusted application code execution."""
 
     def __init__(self, tenants: Mapping[str, Tenant], reader: DriveReader, private_root: Path,
-                 clock: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.time, replay_ledger: SQLiteReplayLedger | None = None):
         root = Path(private_root)
         if root.is_symlink() or not root.is_dir():
             raise ValueError("private_root must be an existing real directory")
@@ -149,6 +152,7 @@ class PrivateDriveBroker:
         self._clock = clock
         self._used: dict[tuple[str, str], int] = {}
         self._lock = threading.Lock()
+        self._replay_ledger = replay_ledger
 
     def _authorize(self, ticket: str) -> tuple[str, DriveItem]:
         if not isinstance(ticket, str) or len(ticket) > 2048 or ticket.count(".") != 1:
@@ -178,13 +182,23 @@ class PrivateDriveBroker:
         item = tenant.items.get(alias)
         if item is None:
             raise BrokerDenied("access denied")
-        with self._lock:
-            # A per-process replay cache; NOT sufficient for distributed deployment.
-            self._used = {k: until for k, until in self._used.items() if until > now}
-            key = (tenant_id, nonce)
-            if key in self._used or len(self._used) >= 10000:
+        if self._replay_ledger is not None:
+            # Atomic across processes sharing one local SQLite file.
+            # This is NOT a distributed database or a remote sandbox.
+            try:
+                claimed = self._replay_ledger.claim(tenant_id, nonce, expiry, now)
+            except (sqlite3.Error, OSError) as exc:
+                raise BrokerDenied("replay registry unavailable") from exc
+            if not claimed:
                 raise BrokerDenied("ticket already used or capacity exceeded")
-            self._used[key] = expiry
+        else:
+            with self._lock:
+                # Experimental in-memory fallback: one process ONLY.
+                self._used = {k: until for k, until in self._used.items() if until > now}
+                key = (tenant_id, nonce)
+                if key in self._used or len(self._used) >= 10000:
+                    raise BrokerDenied("ticket already used or capacity exceeded")
+                self._used[key] = expiry
         return tenant_id, item
 
     @contextmanager
