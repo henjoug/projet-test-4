@@ -138,7 +138,7 @@ class PrivateDriveBroker:
 
     def __init__(self, tenants: Mapping[str, Tenant], reader: DriveReader, private_root: Path,
                  clock: Callable[[], float] = time.time, replay_ledger: SQLiteReplayLedger | None = None,
-                 max_active_stages: int = 4):
+                 max_active_stages: int = 4, max_active_stages_per_tenant: int = 1):
         root = Path(private_root)
         if root.is_symlink() or not root.is_dir():
             raise ValueError("private_root must be an existing real directory")
@@ -158,7 +158,12 @@ class PrivateDriveBroker:
         # up to 8 MiB of verified payload. This limit is per process only.
         if type(max_active_stages) is not int or not 1 <= max_active_stages <= 32:
             raise ValueError("max_active_stages must be between 1 and 32")
+        if (type(max_active_stages_per_tenant) is not int or
+                not 1 <= max_active_stages_per_tenant <= max_active_stages):
+            raise ValueError("per-tenant intake limit must be between 1 and max_active_stages")
         self._slots = threading.BoundedSemaphore(max_active_stages)
+        self._per_tenant_limit = max_active_stages_per_tenant
+        self._active_by_tenant: dict[str, int] = {}
 
     def _authorize(self, ticket: str) -> tuple[str, DriveItem]:
         if not isinstance(ticket, str) or len(ticket) > 2048 or ticket.count(".") != 1:
@@ -213,7 +218,16 @@ class PrivateDriveBroker:
         tenant_id, item = self._authorize(ticket)  # always precedes Drive read
         if not self._slots.acquire(blocking=False):
             raise BrokerDenied("private intake capacity exceeded")
+        registered = False
         try:
+            # Reserve a separate quota per tenant before any Drive read.
+            # This prevents one tenant from occupying all slots in this process.
+            with self._lock:
+                active = self._active_by_tenant.get(tenant_id, 0)
+                if active >= self._per_tenant_limit:
+                    raise BrokerDenied("tenant intake capacity exceeded")
+                self._active_by_tenant[tenant_id] = active + 1
+                registered = True
             payload = self._reader.read(tenant_id, item)
             if not isinstance(payload, bytes) or len(payload) > item.max_bytes:
                 raise BrokerDenied("invalid Drive payload")
@@ -229,5 +243,13 @@ class PrivateDriveBroker:
                     stream.write(payload)
                 yield filename
         finally:
-            # Also release after Drive errors, integrity failures and caller exceptions.
+            # Also release after quota refusal, Drive errors, integrity failures
+            # and caller exceptions. No project retains another project's slot.
+            if registered:
+                with self._lock:
+                    remaining = self._active_by_tenant[tenant_id] - 1
+                    if remaining:
+                        self._active_by_tenant[tenant_id] = remaining
+                    else:
+                        del self._active_by_tenant[tenant_id]
             self._slots.release()
