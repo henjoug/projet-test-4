@@ -92,7 +92,7 @@ def build_rootless_podman_plan(
     # volume. This command is a *proposal* only; the host must prevent path
     # substitution between preflight and mount and enforce a hard timeout.
     argv = (
-        "/usr/bin/podman", "run", "--rm", "--pull=never",
+        "/usr/bin/podman", "--remote=false", "run", "--rm", "--pull=never",
         "--network=none", "--read-only", "--cap-drop=all",
         "--security-opt=no-new-privileges", "--pids-limit=64",
         "--memory=268435456", "--cpus=1", "--ipc=private",
