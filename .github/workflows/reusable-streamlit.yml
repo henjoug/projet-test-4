@@ -38,9 +38,19 @@ jobs:
       REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
       CLOUD_URL: ${{ inputs.cloud_url }}
       EXPECTED_TEXT: ${{ inputs.expected_text }}
+      RUN_PROJECT_PYTEST: ${{ inputs.run_project_pytest }}
       PYTHONUNBUFFERED: '1'
     steps:
-      - name: Checkout consumer repo (credentials not persisted)
+      - name: Reject external callers before checkout
+        shell: bash
+        env:
+          CALLER_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ "$CALLER_REPOSITORY" != "henjoug/projet-test-4" ]; then
+            echo "REJECTED: synthetic self-tests only; private Drive execution not enabled."
+            exit 1
+          fi
+      - name: Checkout current repo (synthetic fixtures only)
         uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -63,6 +73,17 @@ jobs:
               p = Path(raw)
               if not raw or p.is_absolute() or ".." in p.parts or not raw.endswith(suffix) or not p.is_file():
                   raise SystemExit(f"Invalid or missing input: {var}")
+          spec = spec_from_file_location("smoke", ".canal-verif/channel/browser_smoke.py")
+          mod = module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          mod.validate_synthetic_request(
+              os.environ["GITHUB_REPOSITORY"],
+              os.environ["APP_ENTRY"],
+              os.environ["REQUIREMENTS_FILE"],
+              os.environ["CLOUD_URL"],
+              os.environ["RUN_PROJECT_PYTEST"],
+              os.environ["EXPECTED_TEXT"],
+          )
           cloud = os.environ["CLOUD_URL"]
           if cloud:
               spec = spec_from_file_location("smoke", ".canal-verif/channel/browser_smoke.py")
