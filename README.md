@@ -20,6 +20,12 @@ Le stockage privé, les autorisations et les résultats des jeux de test Drive A
 
 Le composant expérimental `PrivateDriveBroker` borne les espaces de réception actifs avec `max_active_stages` (4 par défaut, de 1 à 32) **et** limite chaque projet à `max_active_stages_per_tenant` (1 par défaut, configurable entre 1 et la limite globale). Un même projet ne peut donc pas monopoliser les quatre emplacements d'un processus ; un autre projet garde sa capacité tant que le plafond global n'est pas atteint. Les excès sont refusés avant toute lecture Drive. La capacité globale et la capacité du projet sont restituées après sortie normale, exception de lecture, refus de quota ou erreur du consommateur. **Cette protection n'est valable que dans un processus** : elle ne remplace pas un quota distribué, une isolation par conteneur, un hôte privé, une authentification OAuth indépendante ou la purge après arrêt brutal. Les tests associés utilisent exclusivement des données fictives.
 
+## Restitution privée des résultats — prototype de composant
+
+`channel/private_results.py` prépare un envoi **depuis un hôte privé de confiance**, vers un dossier Google Drive déterminé par une configuration propre à chaque projet. Le compte rendu est limité à un statut (`pass`, `fail`, `error`) et aux deux compteurs numériques ; aucun journal, code, capture, détail de test ni message d'erreur ne peut entrer dans ce format. Le nom de fichier est aléatoire, l'API Google Drive doit confirmer le dossier parent et le type JSON. L'adaptateur refuse tout envoi sous GitHub Actions. La clé d'accès Google est fournie par l'hôte privé par projet, **jamais par GitHub**.
+
+**Limite fondamentale :** seules des réponses simulées sont testées ; aucune écriture Drive réelle ni authentification OAuth multi-comptes n'a été effectuée. Un composant d'envoi n'est pas un hébergement privé, un exécuteur isolé ou une preuve de traitement de bout en bout. L'accès par projet, la sandbox des workloads et la purge après crash restent à démontrer avant toute activation.
+
 ## Conditions de sécurité et limites
 
 Le workflow générique utilise `contents: read`, ne propage pas de secrets, ne persiste pas les identifiants de checkout et ne charge aucun artefact de test. **Ne jamais transmettre d'information confidentielle en paramètre de workflow ou dans les journaux publics.**
