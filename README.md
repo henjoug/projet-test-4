@@ -10,6 +10,12 @@ Ce dépôt public contient le **code générique** du canal mutualisé. Il ne do
 
 Le workflow historique qui testait l'ancienne démonstration Streamlit a été retiré du déclenchement GitHub Actions. Les sources de cette démonstration restent dans l'historique du dépôt ; elles ne constituent pas l'interface du canal.
 
+## Verrou temporaire v0.8 : appels uniquement fictifs
+
+Le workflow réutilisable **refuse les appels de tout dépôt extérieur** avant le moindre checkout. Même dans le dépôt central, il n'exécute que les fixtures synthétiques officielles A/B, avec chemins, libellés et dépendances prédéfinis ; le test Cloud et les tests pytest de projet sont désactivés pour ce mode. Il n'existe **aucune interface active permettant de transférer ou tester le code privé stocké dans Drive**. La présence d'une entrée workflow_call ne signifie donc pas que le canal est ouvert aux projets consommateurs.
+
+Le stockage privé, les autorisations et les résultats des jeux de test Drive A/B sont consignés dans la documentation privée du projet (référence CANAL-VERIF), **pas dans ce dépôt**. Une future ouverture à des projets réels exige la mise en place et la recette d'un moteur isolé disposant d'un transport Drive authentifié, sans transmission de contenus privés à GitHub Actions.
+
 ## Conditions de sécurité et limites
 
 Le workflow générique utilise `contents: read`, ne propage pas de secrets, ne persiste pas les identifiants de checkout et ne charge aucun artefact de test. **Ne jamais transmettre d'information confidentielle en paramètre de workflow ou dans les journaux publics.**
