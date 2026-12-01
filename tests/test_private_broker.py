@@ -227,5 +227,46 @@ class BrokerTests(unittest.TestCase):
             SQLiteReplayLedger(Path(self.tmp.name) / "nonces.sqlite")
 
 
+    def test_per_tenant_quota_preserves_other_tenant_capacity(self):
+        broker = PrivateDriveBroker({
+            "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+            "tenant-b": Tenant(KEY_B, {"fixture": self.entries["b"]}),
+        }, self.reader, Path(self.tmp.name), clock=lambda: 1000,
+            max_active_stages=2, max_active_stages_per_tenant=1)
+        with broker.stage(self.ticket("tenant-a", KEY_A)) as first:
+            self.assertEqual(first.read_bytes(), A)
+            with self.assertRaisesRegex(BrokerDenied, "tenant intake capacity"):
+                with broker.stage(self.ticket("tenant-a", KEY_A)):
+                    pass
+            self.assertEqual(self.reader.reads, [("tenant-a", "synthetic_a")])
+            with broker.stage(self.ticket("tenant-b", KEY_B)) as second:
+                self.assertEqual(second.read_bytes(), B)
+                self.assertTrue(first.exists())
+                self.assertTrue(second.exists())
+        with broker.stage(self.ticket("tenant-a", KEY_A)) as recovered:
+            self.assertEqual(recovered.read_bytes(), A)
+        self.assertEqual(len(self.reader.reads), 3)
+        self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
+
+    def test_configured_tenant_limit_allows_two_same_tenant_stages(self):
+        broker = PrivateDriveBroker({
+            "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+        }, self.reader, Path(self.tmp.name), clock=lambda: 1000,
+            max_active_stages=2, max_active_stages_per_tenant=2)
+        with broker.stage(self.ticket()) as first:
+            with broker.stage(self.ticket()) as second:
+                self.assertEqual(first.read_bytes(), second.read_bytes())
+        self.assertEqual(len(self.reader.reads), 2)
+        self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
+
+    def test_invalid_per_tenant_limit_rejected(self):
+        for capacity in (0, -1, 3, True, None, "1"):
+            with self.subTest(capacity=capacity), self.assertRaises(ValueError):
+                PrivateDriveBroker({
+                    "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+                }, self.reader, Path(self.tmp.name),
+                    max_active_stages=2, max_active_stages_per_tenant=capacity)
+
+
 if __name__ == "__main__":
     unittest.main()

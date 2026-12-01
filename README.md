@@ -18,7 +18,7 @@ Le stockage privé, les autorisations et les résultats des jeux de test Drive A
 
 ## Limite des entrées privées simultanées (prototype)
 
-Le composant expérimental `PrivateDriveBroker` borne désormais les espaces de réception actifs avec `max_active_stages` (4 par défaut, de 1 à 32). Une demande au-delà de ce seuil est refusée avant toute lecture Drive, puis la capacité est restituée après sortie normale, exception de lecture ou erreur du consommateur. **Cette protection n'est valable que dans un processus** : elle ne remplace pas un quota distribué, une isolation par conteneur, un hôte privé, une authentification OAuth indépendante ou la purge après arrêt brutal. Les tests associés utilisent exclusivement des données fictives.
+Le composant expérimental `PrivateDriveBroker` borne les espaces de réception actifs avec `max_active_stages` (4 par défaut, de 1 à 32) **et** limite chaque projet à `max_active_stages_per_tenant` (1 par défaut, configurable entre 1 et la limite globale). Un même projet ne peut donc pas monopoliser les quatre emplacements d'un processus ; un autre projet garde sa capacité tant que le plafond global n'est pas atteint. Les excès sont refusés avant toute lecture Drive. La capacité globale et la capacité du projet sont restituées après sortie normale, exception de lecture, refus de quota ou erreur du consommateur. **Cette protection n'est valable que dans un processus** : elle ne remplace pas un quota distribué, une isolation par conteneur, un hôte privé, une authentification OAuth indépendante ou la purge après arrêt brutal. Les tests associés utilisent exclusivement des données fictives.
 
 ## Conditions de sécurité et limites
 
