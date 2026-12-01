@@ -128,7 +128,7 @@ jobs:
           PY
       - name: Local browser smoke (no interactions)
         run: python .canal-verif/channel/browser_smoke.py --url http://127.0.0.1:8501/ --mode local --expected-text "$EXPECTED_TEXT"
-      - name: Cloud browser smoke (no interactions)
+      - name: Cloud browser smoke (public status wake only)
         if: ${{ inputs.cloud_url != '' }}
         run: python .canal-verif/channel/browser_smoke.py --url "$CLOUD_URL" --mode cloud --expected-text "$EXPECTED_TEXT"
       - name: Short summary (no artifacts)

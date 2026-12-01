@@ -123,6 +123,38 @@ class TestInputPolicy(unittest.TestCase):
             "FAIL unknown: phase=unknown; reason=error",
         )
 
+    def test_public_sleep_wake_only_for_exact_public_status(self):
+        page = Mock()
+        page.url = "https://projet-test-4.streamlit.app/"
+        page.get_by_role.return_value.is_visible.return_value = True
+        self.assertTrue(smoke.wake_public_status_if_sleeping(
+            page, smoke.PUBLIC_STATUS_URL, "cloud"
+        ))
+        page.get_by_role.assert_called_once_with(
+            "button", name="Yes, get this app back up!", exact=True
+        )
+        page.get_by_role.return_value.click.assert_called_once_with(timeout=10000)
+
+    def test_public_sleep_wake_never_uses_other_urls_or_redirects(self):
+        for target, mode, current in (
+            ("https://other.streamlit.app/", "cloud", "https://other.streamlit.app/"),
+            ("http://127.0.0.1:8501/", "local", "http://127.0.0.1:8501/"),
+            (smoke.PUBLIC_STATUS_URL, "cloud", "https://unknown.example/"),
+        ):
+            page = Mock()
+            page.url = current
+            self.assertFalse(smoke.wake_public_status_if_sleeping(page, target, mode))
+            page.get_by_role.assert_not_called()
+
+    def test_public_sleep_wake_missing_button_is_read_only(self):
+        page = Mock()
+        page.url = smoke.PUBLIC_STATUS_URL
+        page.get_by_role.return_value.is_visible.return_value = False
+        self.assertFalse(smoke.wake_public_status_if_sleeping(
+            page, smoke.PUBLIC_STATUS_URL, "cloud"
+        ))
+        page.get_by_role.return_value.click.assert_not_called()
+
     def test_workflow_structure(self):
         yml = (ROOT / ".github/workflows/reusable-streamlit.yml").read_text()
         self.assertFalse((ROOT / ".github/workflows/streamlit-browser.yml").exists(), "obsolete demo workflow must stay disabled")
