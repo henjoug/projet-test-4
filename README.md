@@ -26,6 +26,12 @@ Le composant expérimental `PrivateDriveBroker` borne les espaces de réception 
 
 **Limite fondamentale :** seules des réponses simulées sont testées ; aucune écriture Drive réelle ni authentification OAuth multi-comptes n'a été effectuée. Un composant d'envoi n'est pas un hébergement privé, un exécuteur isolé ou une preuve de traitement de bout en bout. L'accès par projet, la sandbox des workloads et la purge après crash restent à démontrer avant toute activation.
 
+## Récupération prudente des fichiers temporaires (expérimental)
+
+Le broker marque désormais chaque répertoire temporaire de réception avec un marqueur générique sans donnée utilisateur. `channel/stage_recovery.py` propose `recover_abandoned_stages(root, confirm_exclusive_startup=True)` **uniquement sur un hôte POSIX privé**, à son redémarrage exclusif, tous les workers étant arrêtés. La récupération ne touche que les dossiers `canal-private-*` anciens d'au moins une heure, avec marqueur exact, permissions propriétaires et contenu strictement limité au marqueur et à `payload.bin`. Une entrée inconnue ou ambiguë bloque le nettoyage, au lieu de risquer une suppression extérieure. Le mode GitHub Actions est interdit.
+
+**Limites :** aucun hôte privé n'est encore installé, l'exclusivité de démarrage n'est pas prouvée techniquement, les répertoires jamais marqués nécessitent une intervention séparée, et la récupération ne garantit ni effacement sécurisé des supports, ni purge après crash dans toutes les circonstances. Tests automatisés sur fichiers entièrement fictifs seulement ; aucune donnée réelle ni Drive contacté.
+
 ## Conditions de sécurité et limites
 
 Le workflow générique utilise `contents: read`, ne propage pas de secrets, ne persiste pas les identifiants de checkout et ne charge aucun artefact de test. **Ne jamais transmettre d'information confidentielle en paramètre de workflow ou dans les journaux publics.**
