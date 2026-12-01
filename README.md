@@ -4,7 +4,7 @@ Ce dépôt public contient le **code générique** du canal mutualisé. Il ne do
 
 ## Page de suivi Streamlit (publique, sans données de projet)
 
-L'application déjà publiée sur Streamlit Cloud (entrée `models.py`) affiche désormais une page simple d'état du canal. Elle permet d'ouvrir les auto-tests GitHub Actions des fixtures fictives, sans champ de saisie, import de fichiers, connexion à Drive, journal de projet ou déclenchement de tests privés. Une éventuelle URL de déploiement n'est pas une preuve que le service privé est activé.
+L'entrée `models.py`, utilisée pour les essais historiques sur Streamlit Cloud, définit désormais une page simple d'état du canal. Le déploiement effectif de cette page sur Streamlit Cloud doit être vérifié séparément. Elle permet d'ouvrir les auto-tests GitHub Actions des fixtures fictives, sans champ de saisie, import de fichiers, connexion à Drive, journal de projet ou déclenchement de tests privés. Une éventuelle URL de déploiement n'est pas une preuve que le service privé est activé.
 
 **Parcours disponible aujourd'hui :** ouvrir la page Streamlit, suivre le lien GitHub Actions, puis lire le résultat des jobs `fixture-a`, `fixture-b`, `fixture-status` et `contract`. Les tests restent publics et synthétiques. **Parcours non disponible :** envoyer une application ou des résultats confidentiels d'un projet consommateur. Aucun projet externe ne peut invoquer le workflow réutilisable en mode exécution réelle.
 
