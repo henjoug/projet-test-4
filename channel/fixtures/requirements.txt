@@ -1,0 +1,1 @@
+# Intentionally empty: verification workflow installs Streamlit itself.

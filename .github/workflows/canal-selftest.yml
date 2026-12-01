@@ -1,0 +1,29 @@
+name: Canal reusable workflow self-test (synthetic)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reusable-streamlit.yml'
+      - '.github/workflows/canal-selftest.yml'
+      - 'channel/**'
+      - 'tests/test_contract.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: fixture-a
+            entry: channel/fixtures/synthetic_app_a.py
+          - id: fixture-b
+            entry: channel/fixtures/synthetic_app_b.py
+    name: ${{ matrix.id }}
+    uses: ./.github/workflows/reusable-streamlit.yml
+    with:
+      app_entry: ${{ matrix.entry }}
+      requirements_file: channel/fixtures/requirements.txt
+      cloud_url: ''
+      run_project_pytest: false
