@@ -43,5 +43,7 @@ jobs:
           python-version: '3.12'
       - name: Unit contract and policy tests
         run: python -m unittest discover -s tests -p test_contract.py -v
+      - name: Synthetic private broker security tests (never access Drive)
+        run: python -m unittest discover -s tests -p test_private_broker.py -v
       - name: Python syntax checks
         run: python -m compileall -q channel tests/test_contract.py
