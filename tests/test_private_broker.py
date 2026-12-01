@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from channel.replay_ledger import SQLiteReplayLedger
 from channel.private_broker import (
     BrokerDenied, DriveItem, GoogleDriveReader, PrivateDriveBroker, Tenant, make_ticket,
 )
@@ -141,6 +142,43 @@ class BrokerTests(unittest.TestCase):
             make_ticket("../tenant", "fixture", 1100, "test-nonce-0123456789", KEY_A)
         with self.assertRaises(ValueError):
             make_ticket("tenant-a", "fixture", 1100, "too-short", KEY_A)
+
+    def test_sqlite_ledger_prevents_replay_between_broker_instances(self):
+        """Two independent broker instances cannot reuse one signed ticket."""
+        ledger_path = Path(self.tmp.name) / "nonces.sqlite"
+        first = PrivateDriveBroker({
+            "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+        }, self.reader, Path(self.tmp.name), clock=lambda: 1000,
+            replay_ledger=SQLiteReplayLedger(ledger_path))
+        second = PrivateDriveBroker({
+            "tenant-a": Tenant(KEY_A, {"fixture": self.entries["a"]}),
+        }, self.reader, Path(self.tmp.name), clock=lambda: 1000,
+            replay_ledger=SQLiteReplayLedger(ledger_path))
+        token = self.ticket()
+        with first.stage(token):
+            pass
+        with self.assertRaises(BrokerDenied):
+            with second.stage(token):
+                pass
+        self.assertEqual(len(self.reader.reads), 1)
+        self.assertEqual(ledger_path.stat().st_mode & 0o777, 0o600)
+
+    def test_sqlite_ledger_namespaces_tenants(self):
+        ledger = SQLiteReplayLedger(Path(self.tmp.name) / "replay.sqlite")
+        self.assertTrue(ledger.claim("tenant-a", "same-nonce-123456", 1100, 1000))
+        self.assertTrue(ledger.claim("tenant-b", "same-nonce-123456", 1100, 1000))
+        self.assertFalse(ledger.claim("tenant-a", "same-nonce-123456", 1100, 1000))
+
+    def test_sqlite_ledger_expires_and_reuses_nonce(self):
+        ledger = SQLiteReplayLedger(Path(self.tmp.name) / "replay.sqlite", max_entries=1)
+        self.assertTrue(ledger.claim("tenant-a", "nonce000000000001", 1100, 1000))
+        self.assertFalse(ledger.claim("tenant-a", "nonce000000000002", 1100, 1000))
+        self.assertTrue(ledger.claim("tenant-a", "nonce000000000002", 1300, 1100))
+
+    def test_sqlite_ledger_refuses_insecure_location(self):
+        os.chmod(self.tmp.name, 0o755)
+        with self.assertRaises(ValueError):
+            SQLiteReplayLedger(Path(self.tmp.name) / "nonces.sqlite")
 
 
 if __name__ == "__main__":
