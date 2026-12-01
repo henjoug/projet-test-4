@@ -30,3 +30,18 @@ jobs:
       cloud_url: ''
       run_project_pytest: false
       expected_text: ${{ matrix.expected }}
+  contract:
+    name: Channel contract and input-policy tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit contract and policy tests
+        run: python -m unittest discover -s tests -p test_contract.py -v
+      - name: Python syntax checks
+        run: python -m compileall -q channel tests/test_contract.py

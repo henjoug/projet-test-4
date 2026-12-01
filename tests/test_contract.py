@@ -43,12 +43,13 @@ class TestInputPolicy(unittest.TestCase):
         page.get_by_text.assert_not_called()
 
     def test_expected_label_rejects_controls(self):
-        for t in ("x\\nprivate", "x\\x00a", "x" * 161):
+        for t in ("x\nprivate", "x\x00a", "x" * 161):
             with self.subTest(t=t[:20]), self.assertRaises(ValueError):
                 smoke.assert_expected(Mock(), t)
 
     def test_workflow_structure(self):
         yml = (ROOT / ".github/workflows/reusable-streamlit.yml").read_text()
+        self.assertFalse((ROOT / ".github/workflows/streamlit-browser.yml").exists(), "obsolete demo workflow must stay disabled")
         self.assertIn("workflow_call:", yml)
         self.assertIn("ref: ${{ job.workflow_sha }}", yml)
         self.assertIn("permissions:\n  contents: read", yml)
