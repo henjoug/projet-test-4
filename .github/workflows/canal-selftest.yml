@@ -1,7 +1,7 @@
 name: Canal reusable workflow self-test (synthetic)
 on:
   push:
-    branches: [main, canal-private-result-writer-028]
+    branches: [main]
     paths:
       - '.github/workflows/reusable-streamlit.yml'
       - '.github/workflows/canal-selftest.yml'
