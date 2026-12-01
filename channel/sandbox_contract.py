@@ -55,7 +55,8 @@ def build_rootless_podman_plan(
         raise SandboxDenied("private sandbox forbidden on GitHub Actions")
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or os.geteuid() == 0:
         raise SandboxDenied("unsupported or privileged host")
-    security = trusted_host_info.get("host", {}).get("security", {}) if isinstance(trusted_host_info, Mapping) else {}
+    host = trusted_host_info.get("host") if isinstance(trusted_host_info, Mapping) else None
+    security = host.get("security") if isinstance(host, Mapping) else None
     if not isinstance(security, Mapping) or security.get("rootless") is not True:
         raise SandboxDenied("rootless runtime not verified")
     if not isinstance(approved_image, str) or not _IMAGE.fullmatch(approved_image):
@@ -78,7 +79,8 @@ def build_rootless_podman_plan(
         )):
             raise SandboxDenied("unsafe stage permissions or size")
         marker = path.parent / MARKER
-        if not _safe_owner_only(marker.lstat(), directory=False):
+        marker_stat = marker.lstat()
+        if not _safe_owner_only(marker_stat, directory=False) or marker_stat.st_size != len(_STAMP):
             raise SandboxDenied("unsafe stage marker")
         if marker.read_bytes() != _STAMP:
             raise SandboxDenied("invalid stage marker")
