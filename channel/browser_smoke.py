@@ -23,6 +23,30 @@ def validate_target(url: str, mode: str) -> str:
     return url
 
 
+def validate_synthetic_request(
+    repository: str,
+    app_entry: str,
+    requirements_file: str,
+    cloud_url: str,
+    run_project_pytest: str,
+    expected_text: str,
+) -> None:
+    """Fail closed until an authenticated private-Drive runner is proven."""
+    fixtures = {
+        "channel/fixtures/synthetic_app_a.py": "CANAL fixture A",
+        "channel/fixtures/synthetic_app_b.py": "CANAL fixture B",
+    }
+    if (
+        repository != "henjoug/projet-test-4"
+        or app_entry not in fixtures
+        or requirements_file != "channel/fixtures/requirements.txt"
+        or expected_text != fixtures.get(app_entry)
+        or cloud_url
+        or str(run_project_pytest).lower() != "false"
+    ):
+        raise ValueError("Synthetic-only channel: private Drive execution is not enabled")
+
+
 def assert_expected(page, expected_text: str) -> None:
     """Require an expected non-secret, visible fixture label when provided."""
     if not expected_text:
