@@ -77,7 +77,7 @@ class PrivateDriveResultWriter:
         folder = self._folders.get(tenant_id)
         if folder is None:
             raise BrokerDenied("result destination denied")
-        if (status not in _STATES or type(passed) is not int
+        if (not isinstance(status, str) or status not in _STATES or type(passed) is not int
                 or type(failed) is not int or not 0 <= passed <= 1000000
                 or not 0 <= failed <= 1000000
                 or (status == "pass" and failed != 0)
