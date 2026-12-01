@@ -20,18 +20,21 @@ jobs:
           - id: fixture-a
             entry: channel/fixtures/synthetic_app_a.py
             expected: CANAL fixture A
+            cloud: ''
           - id: fixture-b
             entry: channel/fixtures/synthetic_app_b.py
             expected: CANAL fixture B
+            cloud: ''
           - id: fixture-status
             entry: models.py
             expected: CANAL-VERIF
+            cloud: https://projet-test-4.streamlit.app/
     name: ${{ matrix.id }}
     uses: ./.github/workflows/reusable-streamlit.yml
     with:
       app_entry: ${{ matrix.entry }}
       requirements_file: channel/fixtures/requirements.txt
-      cloud_url: ''
+      cloud_url: ${{ matrix.cloud }}
       run_project_pytest: false
       expected_text: ${{ matrix.expected }}
   contract:
