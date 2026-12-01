@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import Mock
 
 ROOT = Path(__file__).parents[1]
 spec = importlib.util.spec_from_file_location("smoke", ROOT / "channel" / "browser_smoke.py")
@@ -30,6 +31,22 @@ class TestInputPolicy(unittest.TestCase):
         with self.assertRaises(ValueError):
             smoke.validate_target("http://127.0.0.1:8501", "other")
 
+    def test_expected_label_present(self):
+        page = Mock()
+        smoke.assert_expected(page, "CANAL fixture A")
+        page.get_by_text.assert_called_once_with("CANAL fixture A", exact=True)
+        page.get_by_text.return_value.first.wait_for.assert_called_once_with(state="visible", timeout=15000)
+
+    def test_expected_label_optional(self):
+        page = Mock()
+        smoke.assert_expected(page, "")
+        page.get_by_text.assert_not_called()
+
+    def test_expected_label_rejects_controls(self):
+        for t in ("x\\nprivate", "x\\x00a", "x" * 161):
+            with self.subTest(t=t[:20]), self.assertRaises(ValueError):
+                smoke.assert_expected(Mock(), t)
+
     def test_workflow_structure(self):
         yml = (ROOT / ".github/workflows/reusable-streamlit.yml").read_text()
         self.assertIn("workflow_call:", yml)
@@ -38,6 +55,13 @@ class TestInputPolicy(unittest.TestCase):
         self.assertNotIn("upload-artifact", yml)
         self.assertNotIn("secrets: inherit", yml)
         self.assertIn("persist-credentials: false", yml)
+        self.assertIn("expected_text:", yml)
+        self.assertIn('EXPECTED_TEXT: ${{ inputs.expected_text }}', yml)
+        self.assertIn('--expected-text "$EXPECTED_TEXT"', yml)
+        selftest = (ROOT / ".github/workflows/canal-selftest.yml").read_text()
+        self.assertIn('expected: CANAL fixture A', selftest)
+        self.assertIn('expected: CANAL fixture B', selftest)
+        self.assertIn('expected_text: ${{ matrix.expected }}', selftest)
         try:
             import yaml
         except ImportError:

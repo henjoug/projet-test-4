@@ -23,7 +23,16 @@ def validate_target(url: str, mode: str) -> str:
     return url
 
 
-def run(url: str, mode: str) -> None:
+def assert_expected(page, expected_text: str) -> None:
+    """Require an expected non-secret, visible fixture label when provided."""
+    if not expected_text:
+        return
+    if len(expected_text) > 160 or any(ord(c) < 32 or ord(c) == 127 for c in expected_text):
+        raise ValueError("Invalid expected text")
+    page.get_by_text(expected_text, exact=True).first.wait_for(state="visible", timeout=15000)
+
+
+def run(url: str, mode: str, expected_text: str = "") -> None:
     validate_target(url, mode)
     from playwright.sync_api import sync_playwright
 
@@ -38,7 +47,8 @@ def run(url: str, mode: str) -> None:
                 page.wait_for_timeout(1500)
                 if page.locator('[data-testid="stException"]').count():
                     raise RuntimeError("Streamlit exception visible")
-                print(f"PASS {mode}: Streamlit visible; no in-app exception")
+                assert_expected(page, expected_text)
+                print(f"PASS {mode}: Streamlit visible; no in-app exception; expected label checked if provided")
             finally:
                 context.close()
         finally:
@@ -49,9 +59,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", required=True)
     parser.add_argument("--mode", choices=("local", "cloud"), required=True)
+    parser.add_argument("--expected-text", default="")
     args = parser.parse_args()
     try:
-        run(args.url, args.mode)
+        run(args.url, args.mode, args.expected_text)
     except Exception:
         print(f"FAIL {args.mode}: browser smoke check (inspect locally)")
         raise SystemExit(1)
