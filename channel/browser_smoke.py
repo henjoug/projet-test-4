@@ -31,11 +31,11 @@ def validate_synthetic_request(
     run_project_pytest: str,
     expected_text: str,
 ) -> None:
-    """Fail closed until an authenticated private-Drive runner is proven."""
+    """Keep the central workflow restricted to channel-owned synthetic fixtures."""
     fixtures = {
         "channel/fixtures/synthetic_app_a.py": "CANAL fixture A",
         "channel/fixtures/synthetic_app_b.py": "CANAL fixture B",
-        "models.py": "CANAL-VERIF",
+        "app.py": "CANAL-VERIF",
     }
     if (
         repository != "henjoug/projet-test-4"
@@ -43,10 +43,10 @@ def validate_synthetic_request(
         or requirements_file != "channel/fixtures/requirements.txt"
         or expected_text != fixtures.get(app_entry)
         # Public status smoke is the only permitted network target; no caller app URL.
-        or (cloud_url and (app_entry != "models.py" or cloud_url != "https://projet-test-4.streamlit.app/"))
+        or (cloud_url and (app_entry != "app.py" or cloud_url != "https://projet-test-4.streamlit.app/"))
         or str(run_project_pytest).lower() != "false"
     ):
-        raise ValueError("Synthetic-only channel: private Drive execution is not enabled")
+        raise ValueError("Synthetic-only channel: run consumer tests in their own authorized environment")
 
 
 def assert_expected(page, expected_text: str) -> None:
