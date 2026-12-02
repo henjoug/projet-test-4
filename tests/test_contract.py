@@ -185,5 +185,28 @@ class TestInputPolicy(unittest.TestCase):
         self.assertEqual(d["jobs"]["verify"]["timeout-minutes"], "20")
 
 
+class TestPublicEntrypoint(unittest.TestCase):
+    def test_deployed_app_delegates_to_public_status_only(self):
+        import runpy
+        import sys
+        from types import ModuleType
+        from unittest.mock import patch
+
+        fake_models = ModuleType("models")
+        fake_models.render_channel_status = Mock()
+        with patch.dict(sys.modules, {"models": fake_models}):
+            runpy.run_path(str(ROOT / "app.py"), run_name="__main__")
+        fake_models.render_channel_status.assert_called_once_with()
+
+    def test_deployed_app_has_no_legacy_imports_or_data_access(self):
+        import ast
+        tree = ast.parse((ROOT / "app.py").read_text())
+        imports = [node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
+        self.assertEqual(len(imports), 1)
+        self.assertIsInstance(imports[0], ast.ImportFrom)
+        self.assertEqual(imports[0].module, "models")
+        self.assertEqual([alias.name for alias in imports[0].names], ["render_channel_status"])
+
+
 if __name__ == "__main__":
     unittest.main()
