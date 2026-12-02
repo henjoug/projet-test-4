@@ -155,6 +155,57 @@ class TestInputPolicy(unittest.TestCase):
         ))
         page.get_by_role.return_value.click.assert_not_called()
 
+    def test_cloud_diagnostic_redacts_redirect_and_bounds_frame_sampling(self):
+        page = Mock()
+        page.url = "https://other.example/private?secret=hidden"
+        same = Mock()
+        same.url = smoke.PUBLIC_STATUS_URL
+        same.locator.return_value.first.is_visible.return_value = True
+        same.get_by_role.return_value.first.is_visible.return_value = False
+        foreign = Mock()
+        foreign.url = page.url
+        unknown = Mock()
+        unknown.url = "about:blank"
+        page.frames = [foreign, same, unknown] + [foreign] * 7
+        result = smoke.cloud_diagnostic(page, smoke.PUBLIC_STATUS_URL)
+        self.assertIn("origin=other; frames_sampled=8; frames_truncated=1", result)
+        self.assertIn("same_origin=1; foreign_origin=6; unknown_origin=1", result)
+        self.assertIn("app_visible=1; exception_visible=1; wake_visible=0", result)
+        self.assertNotIn("https:", result)
+        self.assertNotIn("secret", result)
+        foreign.locator.assert_not_called()
+        unknown.locator.assert_not_called()
+
+    def test_cloud_diagnostic_expected_origin_and_wake_visible(self):
+        page = Mock()
+        page.url = smoke.PUBLIC_STATUS_URL
+        frame = Mock()
+        frame.url = page.url
+        frame.locator.return_value.first.is_visible.return_value = False
+        frame.get_by_role.return_value.first.is_visible.return_value = True
+        page.frames = [frame]
+        result = smoke.cloud_diagnostic(page, smoke.PUBLIC_STATUS_URL)
+        self.assertIn("origin=expected", result)
+        self.assertIn("app_visible=0; exception_visible=0; wake_visible=1", result)
+        frame.get_by_role.return_value.first.click.assert_not_called()
+
+    def test_cloud_diagnostic_unavailable_never_exposes_error(self):
+        page = Mock()
+        page.url = smoke.PUBLIC_STATUS_URL
+        page.frames = None
+        self.assertEqual(smoke.cloud_diagnostic(page, smoke.PUBLIC_STATUS_URL),
+                         "INFO cloud: diagnostic_unavailable")
+
+    def test_public_wake_rejects_same_host_wrong_scheme_or_port(self):
+        for current in ("http://projet-test-4.streamlit.app/",
+                        "https://projet-test-4.streamlit.app:8443/"):
+            page = Mock()
+            page.url = current
+            self.assertFalse(smoke.wake_public_status_if_sleeping(
+                page, smoke.PUBLIC_STATUS_URL, "cloud"
+            ))
+            page.get_by_role.assert_not_called()
+
     def test_workflow_structure(self):
         yml = (ROOT / ".github/workflows/reusable-streamlit.yml").read_text()
         self.assertFalse((ROOT / ".github/workflows/streamlit-browser.yml").exists(), "obsolete demo workflow must stay disabled")
