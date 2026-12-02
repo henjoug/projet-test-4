@@ -65,10 +65,10 @@ def render_channel_status():
 
     st.set_page_config(page_title="CANAL-VERIF", layout="centered")
     st.title("CANAL-VERIF")
-    st.caption("Projet test 4 — canal mutualisé de vérification")
-    st.success("Mode démonstration : auto-tests synthétiques disponibles dans GitHub Actions.")
+    st.caption("CANAL-VERIF — outils de vérification autonomes")
+    st.success("Auto-tests synthétiques du canal disponibles dans GitHub Actions.")
     st.warning(
-        "Tests des applications des autres projets non activés. "
+        "Chaque projet exécute ses propres tests dans son environnement autorisé. "
         "Aucun code, fichier, résultat privé ou secret ne doit être transmis ici."
     )
     st.subheader("Contrôler le canal")
@@ -82,10 +82,11 @@ def render_channel_status():
     )
     st.subheader("Applications des autres projets")
     st.info(
-        "L'envoi d'une application privée et le retour d'un rapport privé "
-        "dans Google Drive ne sont pas encore disponibles. "
-        "Le canal doit être validé de bout en bout avant son ouverture."
+        "Réutilisez les outils génériques de vérification dans votre propre environnement. "
+        "Conservez vos sources et rapports privés dans vos espaces autorisés. "
+        "Aucun dépôt central des applications ni des résultats."
     )
+    st.link_button("Guide d’utilisation autonome", "https://github.com/henjoug/projet-test-4#utilisation-autonome")
     st.caption(
         "Cette page ne propose aucun formulaire, téléchargement, "
         "accès à Google Drive ni lancement de tests de données privées."

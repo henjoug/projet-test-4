@@ -60,13 +60,13 @@ class TestInputPolicy(unittest.TestCase):
 
     def test_allowed_public_status_page(self):
         smoke.validate_synthetic_request(
-            "henjoug/projet-test-4", "models.py",
+            "henjoug/projet-test-4", "app.py",
             "channel/fixtures/requirements.txt", "", "false", "CANAL-VERIF",
         )
 
     def test_allowed_public_status_cloud_smoke(self):
         smoke.validate_synthetic_request(
-            "henjoug/projet-test-4", "models.py",
+            "henjoug/projet-test-4", "app.py",
             "channel/fixtures/requirements.txt", "https://projet-test-4.streamlit.app/",
             "false", "CANAL-VERIF",
         )
@@ -82,7 +82,7 @@ class TestInputPolicy(unittest.TestCase):
                 )
 
     def test_status_page_cannot_enable_private_modes(self):
-        baseline = ["henjoug/projet-test-4", "models.py",
+        baseline = ["henjoug/projet-test-4", "app.py",
                     "channel/fixtures/requirements.txt", "", "false", "CANAL-VERIF"]
         for index, bad in ((0, "other/project"), (3, "https://test.streamlit.app"),
                            (4, "true"), (5, "SECRET")):
@@ -171,10 +171,13 @@ class TestInputPolicy(unittest.TestCase):
         self.assertIn('EXPECTED_TEXT: ${{ inputs.expected_text }}', yml)
         self.assertIn('--expected-text "$EXPECTED_TEXT"', yml)
         selftest = (ROOT / ".github/workflows/canal-selftest.yml").read_text()
+        self.assertIn('entry: app.py', selftest)
+        self.assertIn("      - 'app.py'", selftest)
         self.assertIn('expected: CANAL fixture A', selftest)
         self.assertIn('expected: CANAL fixture B', selftest)
         self.assertIn('expected_text: ${{ matrix.expected }}', selftest)
-        self.assertIn('cloud_url: ${{ matrix.cloud }}', selftest)
+        self.assertIn("github.event_name != 'pull_request'", selftest)
+        self.assertIn('pull_request:', selftest)
         self.assertIn('cloud: https://projet-test-4.streamlit.app/', selftest)
         try:
             import yaml
