@@ -8,6 +8,7 @@ on:
       - 'channel/**'
       - 'tests/test_contract.py'
       - 'models.py'
+      - 'app.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +27,7 @@ jobs:
             expected: CANAL fixture B
             cloud: ''
           - id: fixture-status
-            entry: models.py
+            entry: app.py
             expected: CANAL-VERIF
             cloud: https://projet-test-4.streamlit.app/
     name: ${{ matrix.id }}
@@ -61,4 +62,4 @@ jobs:
       - name: Synthetic local rootless host preflight tests (no Podman execution)
         run: python -m unittest discover -s tests -p test_host_preflight.py -v
       - name: Python syntax checks
-        run: python -m compileall -q channel models.py tests/test_contract.py
+        run: python -m compileall -q channel app.py models.py tests/test_contract.py
