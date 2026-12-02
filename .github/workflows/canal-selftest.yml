@@ -9,6 +9,14 @@ on:
       - 'tests/test_contract.py'
       - 'models.py'
       - 'app.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'channel/**'
+      - 'tests/**'
+      - 'models.py'
+      - 'app.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +43,7 @@ jobs:
     with:
       app_entry: ${{ matrix.entry }}
       requirements_file: channel/fixtures/requirements.txt
-      cloud_url: ${{ matrix.cloud }}
+      cloud_url: ${{ matrix.cloud != '' && github.event_name != 'pull_request' && matrix.cloud || '' }}
       run_project_pytest: false
       expected_text: ${{ matrix.expected }}
   contract:
