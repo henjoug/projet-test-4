@@ -176,7 +176,8 @@ class TestInputPolicy(unittest.TestCase):
         self.assertIn('expected: CANAL fixture A', selftest)
         self.assertIn('expected: CANAL fixture B', selftest)
         self.assertIn('expected_text: ${{ matrix.expected }}', selftest)
-        self.assertIn('cloud_url: ${{ matrix.cloud }}', selftest)
+        self.assertIn("github.event_name != 'pull_request'", selftest)
+        self.assertIn('pull_request:', selftest)
         self.assertIn('cloud: https://projet-test-4.streamlit.app/', selftest)
         try:
             import yaml
