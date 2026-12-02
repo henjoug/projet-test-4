@@ -206,6 +206,53 @@ class TestInputPolicy(unittest.TestCase):
             ))
             page.get_by_role.assert_not_called()
 
+    def test_cloud_app_found_in_same_origin_child_frame(self):
+        page = Mock(url=smoke.PUBLIC_STATUS_URL)
+        main = Mock(url=page.url)
+        main.locator.return_value.first.is_visible.return_value = False
+        foreign = Mock(url="https://other.example/")
+        child = Mock(url=page.url + "embedded")
+        child.locator.return_value.first.is_visible.return_value = True
+        child.is_detached.return_value = False
+        page.frames = [main, foreign, child]
+        selected = smoke.wait_for_cloud_app_frame(page, page.url, 1000)
+        self.assertIs(selected, child)
+        foreign.locator.assert_not_called()
+        smoke.assert_cloud_frame_origin(page, selected, page.url)
+        smoke.assert_expected(selected, "CANAL-VERIF")
+        child.get_by_text.assert_called_once_with("CANAL-VERIF", exact=True)
+        page.get_by_text.assert_not_called()
+
+    def test_cloud_app_foreign_and_detached_frames_are_not_accepted(self):
+        page = Mock(url=smoke.PUBLIC_STATUS_URL)
+        foreign = Mock(url="https://other.example/")
+        detached = Mock(url=page.url)
+        detached.locator.return_value.first.is_visible.return_value = True
+        detached.is_detached.return_value = True
+        page.frames = [foreign, detached]
+        self.assertIsNone(smoke.find_cloud_app_frame(page, page.url))
+        foreign.locator.assert_not_called()
+        with self.assertRaises(TimeoutError):
+            smoke.wait_for_cloud_app_frame(page, page.url, 0)
+
+    def test_cloud_app_redirect_and_frame_navigation_are_rejected(self):
+        page = Mock(url="https://other.example/")
+        with self.assertRaises(RuntimeError):
+            smoke.find_cloud_app_frame(page, smoke.PUBLIC_STATUS_URL)
+        page.url = smoke.PUBLIC_STATUS_URL
+        child = Mock(url="https://other.example/")
+        with self.assertRaises(RuntimeError):
+            smoke.assert_cloud_frame_origin(page, child, page.url)
+
+    def test_cloud_app_frame_scan_is_bounded(self):
+        page = Mock(url=smoke.PUBLIC_STATUS_URL)
+        foreign = Mock(url="https://other.example/")
+        ninth = Mock(url=page.url)
+        page.frames = [foreign] * 8 + [ninth]
+        self.assertIsNone(smoke.find_cloud_app_frame(page, page.url))
+        foreign.locator.assert_not_called()
+        ninth.locator.assert_not_called()
+
     def test_workflow_structure(self):
         yml = (ROOT / ".github/workflows/reusable-streamlit.yml").read_text()
         self.assertFalse((ROOT / ".github/workflows/streamlit-browser.yml").exists(), "obsolete demo workflow must stay disabled")

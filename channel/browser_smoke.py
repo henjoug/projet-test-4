@@ -1,6 +1,7 @@
 """Read-only, dependency-light Streamlit browser smoke check; no screenshots/artifacts."""
 import argparse
 import re
+import time
 from urllib.parse import urlsplit
 
 
@@ -110,6 +111,44 @@ def cloud_diagnostic(page, target: str) -> str:
         return "INFO cloud: diagnostic_unavailable"
 
 
+def find_cloud_app_frame(page, target: str):
+    """Select a visible app in the expected origin only; never inspect foreign frames."""
+    expected = _origin(target)
+    if not expected or _origin(page.url) != expected:
+        raise RuntimeError("Unexpected cloud origin")
+    for frame in page.frames[:8]:
+        if _origin(frame.url) != expected:
+            continue
+        try:
+            visible = frame.locator('[data-testid="stApp"]').first.is_visible()
+        except Exception:
+            # A frame can disappear while the app initializes; poll again.
+            continue
+        if visible and _origin(frame.url) == expected and not frame.is_detached():
+            return frame
+    return None
+
+
+def wait_for_cloud_app_frame(page, target: str, timeout_ms: int):
+    """Poll the bounded same-origin frame set under one shared deadline."""
+    deadline = time.monotonic() + timeout_ms / 1000
+    while True:
+        frame = find_cloud_app_frame(page, target)
+        if frame is not None:
+            return frame
+        remaining_ms = int((deadline - time.monotonic()) * 1000)
+        if remaining_ms <= 0:
+            raise TimeoutError("Cloud app not visible")
+        page.wait_for_timeout(min(100, remaining_ms))
+
+
+def assert_cloud_frame_origin(page, frame, target: str) -> None:
+    expected = _origin(target)
+    if (not expected or _origin(page.url) != expected
+            or _origin(frame.url) != expected or frame.is_detached()):
+        raise RuntimeError("Unexpected cloud frame origin")
+
+
 def wake_public_status_if_sleeping(page, url: str, mode: str) -> bool:
     if mode != "cloud" or url != PUBLIC_STATUS_URL:
         return False
@@ -177,23 +216,33 @@ def run(url: str, mode: str, expected_text: str = "") -> None:
                             phase = "cloud_wake"
                             timeout_ms = 120000
                     try:
-                        page.locator('[data-testid="stApp"]').wait_for(
-                            state="visible", timeout=timeout_ms
-                        )
+                        if mode == "cloud":
+                            app_scope = wait_for_cloud_app_frame(page, url, timeout_ms)
+                        else:
+                            page.locator('[data-testid="stApp"]').wait_for(
+                                state="visible", timeout=timeout_ms
+                            )
+                            app_scope = page
                     except Exception:
                         if mode == "cloud":
                             print(cloud_diagnostic(page, url), flush=True)
                         raise
                     # A visible widget on an unexpected redirect cannot validate this target.
-                    if mode == "cloud" and _origin(page.url) != _origin(url):
-                        print(cloud_diagnostic(page, url), flush=True)
-                        raise RuntimeError("Unexpected cloud origin")
+                    if mode == "cloud":
+                        assert_cloud_frame_origin(page, app_scope, url)
                     page.wait_for_timeout(1500)
                     phase = "streamlit_exception"
-                    if page.locator('[data-testid="stException"]').count():
+                    if mode == "cloud":
+                        assert_cloud_frame_origin(page, app_scope, url)
+                    if app_scope.locator('[data-testid="stException"]').count():
                         raise RuntimeError("Streamlit exception visible")
                     phase = "expected_text"
-                    assert_expected(page, expected_text)
+                    assert_expected(app_scope, expected_text)
+                    if mode == "cloud":
+                        assert_cloud_frame_origin(page, app_scope, url)
+                        if (not app_scope.locator('[data-testid="stApp"]').first.is_visible()
+                                or app_scope.locator('[data-testid="stException"]').count()):
+                            raise RuntimeError("Cloud app no longer healthy")
                     print(f"PASS {mode}: Streamlit visible; no in-app exception; expected label checked if provided")
                 finally:
                     context.close()
