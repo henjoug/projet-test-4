@@ -65,11 +65,56 @@ PUBLIC_STATUS_URL = "https://projet-test-4.streamlit.app/"
 PUBLIC_WAKE_LABEL = "Yes, get this app back up!"
 
 
+def _origin(url: str):
+    """Compare origins without logging any URL or path."""
+    try:
+        p = urlsplit(url)
+        if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
+            return None
+        return p.scheme, p.hostname, p.port or (443 if p.scheme == "https" else 80)
+    except (TypeError, ValueError):
+        return None
+
+
+def cloud_diagnostic(page, target: str) -> str:
+    """Bounded, read-only diagnostics: fixed labels and counts, no page data."""
+    expected = _origin(target)
+    try:
+        actual = _origin(page.url)
+        origin = "expected" if expected and actual == expected else "other" if actual else "unknown"
+        frames = page.frames
+        sampled = frames[:8]
+        same = foreign = unknown = app = exception = wake = 0
+        for frame in sampled:
+            current = _origin(frame.url)
+            if not current:
+                unknown += 1
+                continue
+            if current != expected:
+                foreign += 1
+                continue
+            same += 1
+            try:
+                app += int(frame.locator('[data-testid="stApp"]').first.is_visible())
+                exception += int(frame.locator('[data-testid="stException"]').first.is_visible())
+                wake += int(frame.get_by_role("button", name=PUBLIC_WAKE_LABEL, exact=True).first.is_visible())
+            except Exception:
+                pass
+        return (
+            f"INFO cloud: origin={origin}; frames_sampled={len(sampled)}; "
+            f"frames_truncated={int(len(frames) > len(sampled))}; "
+            f"same_origin={same}; foreign_origin={foreign}; unknown_origin={unknown}; "
+            f"app_visible={app}; exception_visible={exception}; wake_visible={wake}"
+        )
+    except Exception:
+        return "INFO cloud: diagnostic_unavailable"
+
+
 def wake_public_status_if_sleeping(page, url: str, mode: str) -> bool:
     if mode != "cloud" or url != PUBLIC_STATUS_URL:
         return False
     # A redirect must never authorize interaction on another origin.
-    if urlsplit(page.url).hostname != "projet-test-4.streamlit.app":
+    if _origin(page.url) != _origin(PUBLIC_STATUS_URL):
         return False
     button = page.get_by_role("button", name=PUBLIC_WAKE_LABEL, exact=True)
     if not button.is_visible():
@@ -131,9 +176,18 @@ def run(url: str, mode: str, expected_text: str = "") -> None:
                             print("INFO cloud: public_sleep_wake_attempted", flush=True)
                             phase = "cloud_wake"
                             timeout_ms = 120000
-                    page.locator('[data-testid="stApp"]').wait_for(
-                        state="visible", timeout=timeout_ms
-                    )
+                    try:
+                        page.locator('[data-testid="stApp"]').wait_for(
+                            state="visible", timeout=timeout_ms
+                        )
+                    except Exception:
+                        if mode == "cloud":
+                            print(cloud_diagnostic(page, url), flush=True)
+                        raise
+                    # A visible widget on an unexpected redirect cannot validate this target.
+                    if mode == "cloud" and _origin(page.url) != _origin(url):
+                        print(cloud_diagnostic(page, url), flush=True)
+                        raise RuntimeError("Unexpected cloud origin")
                     page.wait_for_timeout(1500)
                     phase = "streamlit_exception"
                     if page.locator('[data-testid="stException"]').count():
